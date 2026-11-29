@@ -271,7 +271,12 @@ async function setupCamera() {
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: 640, height: 480 },
+    video: {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      facingMode: { ideal: "user" },
+      frameRate: { ideal: 30, max: 60 },
+    },
     audio: false,
   });
   videoEl.srcObject = stream;
@@ -288,7 +293,7 @@ async function setupCamera() {
 // ---- MediaPipe setup ----
 async function setupVisionTasks() {
   const vision = await FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
   );
   const [handLandmarker, faceLandmarker] = await Promise.all([
     HandLandmarker.createFromOptions(vision, {
@@ -299,6 +304,9 @@ async function setupVisionTasks() {
       },
       runningMode: "VIDEO",
       numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
     }),
     FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
@@ -1254,22 +1262,21 @@ lyricsSearchForm.addEventListener("submit", async (event) => {
   }
 });
 
-// Computes a "cover" crop rect in source-video pixel space: the largest
-// centered rectangle matching the destination's aspect ratio, so the
-// video fills the screen (height fit, width cropped) with zero stretch.
-function computeCoverRect(srcW, srcH, dstW, dstH) {
+// Computes the largest aspect-preserving rectangle that fits inside the
+// destination. Unlike a cover crop, this keeps the complete camera frame.
+function computeContainRect(srcW, srcH, dstW, dstH) {
   const srcRatio = srcW / srcH;
   const dstRatio = dstW / dstH;
 
   if (srcRatio > dstRatio) {
-    const sHeight = srcH;
-    const sWidth = srcH * dstRatio;
-    return { sx: (srcW - sWidth) / 2, sy: 0, sWidth, sHeight };
-  } else {
-    const sWidth = srcW;
-    const sHeight = srcW / dstRatio;
-    return { sx: 0, sy: (srcH - sHeight) / 2, sWidth, sHeight };
+    const dWidth = dstW;
+    const dHeight = dstW / srcRatio;
+    return { dx: 0, dy: (dstH - dHeight) / 2, dWidth, dHeight };
   }
+
+  const dHeight = dstH;
+  const dWidth = dstH * srcRatio;
+  return { dx: (dstW - dWidth) / 2, dy: 0, dWidth, dHeight };
 }
 
 function drawGrainOverlay(volume01, canvasWidth, canvasHeight) {
@@ -1345,15 +1352,13 @@ function getHeadTiltFromFaceLandmarks(landmarks) {
   };
 }
 
-function drawFaceOverlay(ctx, faceLandmarks, headTiltData, srcW, srcH, sx, sy, sWidth, sHeight, canvasWidth, canvasHeight) {
+function drawFaceOverlay(ctx, faceLandmarks, headTiltData, dx, dy, dWidth, dHeight) {
   if (!faceLandmarks || faceLandmarks.length < 300) return;
 
   const toCanvas = (p) => {
-    const videoPx = p.x * srcW;
-    const videoPy = p.y * srcH;
     return {
-      x: ((videoPx - sx) / sWidth) * canvasWidth,
-      y: ((videoPy - sy) / sHeight) * canvasHeight,
+      x: dx + p.x * dWidth,
+      y: dy + p.y * dHeight,
     };
   };
 
@@ -1422,10 +1427,12 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
   const srcH = videoEl.videoHeight;
   if (!srcW || !srcH) return;
 
-  const { sx, sy, sWidth, sHeight } = computeCoverRect(srcW, srcH, canvasWidth, canvasHeight);
+  const { dx, dy, dWidth, dHeight } = computeContainRect(srcW, srcH, canvasWidth, canvasHeight);
 
   ctx.save();
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+  ctx.fillStyle = "#020202";
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
   ctx.translate(canvasWidth, 0);
   ctx.scale(-1, 1);
 
@@ -1434,20 +1441,20 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
     ctx.filter = `blur(${blurRadius}px)`;
     ctx.drawImage(
       videoEl,
-      sx,
-      sy,
-      sWidth,
-      sHeight,
-      -blurRadius,
-      -blurRadius,
-      canvasWidth + blurRadius * 2,
-      canvasHeight + blurRadius * 2
+      0,
+      0,
+      srcW,
+      srcH,
+      dx - blurRadius,
+      dy - blurRadius,
+      dWidth + blurRadius * 2,
+      dHeight + blurRadius * 2
     );
   } else {
     ctx.filter = "none";
     const pixelSize = Math.round(1 + filterTilt * 30);
     if (pixelSize < 2 || !pixelationCtx) {
-      ctx.drawImage(videoEl, sx, sy, sWidth, sHeight, 0, 0, canvasWidth, canvasHeight);
+      ctx.drawImage(videoEl, 0, 0, srcW, srcH, dx, dy, dWidth, dHeight);
     } else {
       const pixelWidth = Math.max(1, Math.ceil(canvasWidth / pixelSize));
       const pixelHeight = Math.max(1, Math.ceil(canvasHeight / pixelSize));
@@ -1456,9 +1463,9 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
         pixelationCanvas.height = pixelHeight;
       }
 
-      pixelationCtx.drawImage(videoEl, sx, sy, sWidth, sHeight, 0, 0, pixelWidth, pixelHeight);
+      pixelationCtx.drawImage(videoEl, 0, 0, srcW, srcH, 0, 0, pixelWidth, pixelHeight);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(pixelationCanvas, 0, 0, pixelWidth, pixelHeight, 0, 0, canvasWidth, canvasHeight);
+      ctx.drawImage(pixelationCanvas, 0, 0, pixelWidth, pixelHeight, dx, dy, dWidth, dHeight);
     }
   }
 
@@ -1471,14 +1478,10 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
       ctx,
       headTiltData.faceLandmarks,
       headTiltData,
-      srcW,
-      srcH,
-      sx,
-      sy,
-      sWidth,
-      sHeight,
-      canvasWidth,
-      canvasHeight
+      dx,
+      dy,
+      dWidth,
+      dHeight
     );
   }
 
@@ -1487,10 +1490,8 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
   if (handResults && handResults.landmarks) {
     for (const landmarks of handResults.landmarks) {
       for (const point of landmarks) {
-        const videoPx = point.x * srcW;
-        const videoPy = point.y * srcH;
-        const canvasX = ((videoPx - sx) / sWidth) * canvasWidth;
-        const canvasY = ((videoPy - sy) / sHeight) * canvasHeight;
+        const canvasX = dx + point.x * dWidth;
+        const canvasY = dy + point.y * dHeight;
 
         ctx.beginPath();
         ctx.arc(canvasX, canvasY, 4, 0, Math.PI * 2);
