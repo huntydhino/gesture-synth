@@ -26,14 +26,12 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 - Stereo panning and interface reactions based on head tilt
 - Real-time hand and face tracking with MediaPipe
 - Web Audio API synthesis
-<<<<<<< HEAD
 - Optional drums, lyrics, karaoke, and gesture guidance
-=======
 - PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
 - PedalsFX comb filter and Dirac-comb impulse-train effects
 - Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
 - Disable Gesture Synth gesture processing independently of the PedalsFX audio engine
->>>>>>> 83d4ce09352e94a41c591ada9af69e7c2f2d91f2
+- Record the rendered canvas and synth audio locally, then save the result as MP4 or WebM
 
 ## Controls
 
@@ -43,6 +41,7 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 | Right hand | Control voicing and expression |
 | Head tilt | Adjust stereo panning and visual response |
 | On-screen controls | Open lyrics, drums, guidance, and audio settings |
+| Record video | Start a local recording of the canvas and audio, then save it |
 
 Camera access and audio playback require user interaction in the browser.
 
@@ -139,6 +138,7 @@ Consultez le [tutoriel de Gesture Synth sur Instagram](https://www.instagram.com
 - Suivi en temps réel des mains et du visage avec MediaPipe
 - Synthèse audio avec l’API Web Audio
 - Options pour les percussions, les paroles, le karaoké et les guides gestuels
+- Enregistrement local de l’image rendue et du son, avec sauvegarde au format MP4 ou WebM
 
 ## Commandes
 
@@ -148,6 +148,7 @@ Consultez le [tutoriel de Gesture Synth sur Instagram](https://www.instagram.com
 | Main droite | Régler le phrasé et l’expression |
 | Inclinaison de la tête | Ajuster le panoramique stéréo et la réaction visuelle |
 | Commandes à l’écran | Ouvrir les paroles, les percussions, le guide et les réglages audio |
+| Enregistrer la vidéo | Démarrer un enregistrement local de l’image et du son, puis le sauvegarder |
 
 L’accès à la caméra et la lecture audio doivent être autorisés par une interaction avec le navigateur.
 

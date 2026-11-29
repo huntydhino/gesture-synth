@@ -22,6 +22,9 @@ const startStatusEl = document.getElementById("startStatus");
 const clipDurationInput = document.getElementById("clipDuration");
 const saveRecentClipButton = document.getElementById("saveRecentClip");
 const clipStatus = document.getElementById("clipStatus");
+const startVideoRecordingButton = document.getElementById("startVideoRecording");
+const stopVideoRecordingButton = document.getElementById("stopVideoRecording");
+const videoRecordingStatus = document.getElementById("videoRecordingStatus");
 const gestureProcessingToggle = document.getElementById("gestureProcessingToggle");
 const drumButton = document.getElementById("drumButton");
 const drumPanel = document.getElementById("drumPanel");
@@ -540,6 +543,7 @@ class SynthEngine {
     this.masterGain = null;
     this.panner = null;
     this.outputGain = null;
+    this.recordingDestination = null;
     this.oscillators = [];
     this.currentKey = null;
   }
@@ -575,6 +579,8 @@ class SynthEngine {
       this.masterGain.connect(this.outputGain);
     }
     this.outputGain.connect(this.ctx.destination);
+    this.recordingDestination = this.ctx.createMediaStreamDestination();
+    this.outputGain.connect(this.recordingDestination);
   }
 
   updateHeadTilt(tiltFactor) {
@@ -887,6 +893,9 @@ let gestureProcessingEnabled = true;
 let clipCaptureNode = null;
 let clipCaptureSilentGain = null;
 let requestedClipFrames = 0;
+let videoRecorder = null;
+let videoRecordingChunks = [];
+let videoCanvasStream = null;
 
 function setClipStatus(message, isError = false) {
   clipStatus.textContent = message;
@@ -989,6 +998,96 @@ saveRecentClipButton.addEventListener("click", () => {
   saveRecentClipButton.disabled = true;
   setClipStatus(`Preparing the last ${seconds} seconds…`);
   clipCaptureNode.port.postMessage({ type: "get-clip", frames: requestedClipFrames });
+});
+
+function setVideoRecordingStatus(message, isError = false) {
+  videoRecordingStatus.textContent = message;
+  videoRecordingStatus.dataset.state = isError ? "error" : "ready";
+}
+
+function getPreferredVideoRecordingMimeType() {
+  if (!window.MediaRecorder) return "";
+
+  const mimeTypes = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+
+  return mimeTypes.find((mimeType) => MediaRecorder.isTypeSupported(mimeType)) || "";
+}
+
+startVideoRecordingButton.addEventListener("click", async () => {
+  if (videoRecorder || typeof canvasEl.captureStream !== "function") {
+    setVideoRecordingStatus("Video recording is not available in this browser.", true);
+    return;
+  }
+  if (!synth.ctx || !synth.recordingDestination) {
+    setVideoRecordingStatus("Start Gesture Synth before recording.", true);
+    return;
+  }
+  if (synth.ctx.state === "suspended") await synth.ctx.resume();
+
+  const mimeType = getPreferredVideoRecordingMimeType();
+  if (!window.MediaRecorder) {
+    setVideoRecordingStatus("MediaRecorder is not supported by this browser.", true);
+    return;
+  }
+
+  try {
+    videoCanvasStream = canvasEl.captureStream(30);
+    synth.recordingDestination.stream.getAudioTracks().forEach((track) => {
+      videoCanvasStream.addTrack(track);
+    });
+
+    videoRecordingChunks = [];
+    videoRecorder = new MediaRecorder(videoCanvasStream, mimeType ? { mimeType } : undefined);
+    videoRecorder.ondataavailable = (event) => {
+      if (event.data.size > 0) videoRecordingChunks.push(event.data);
+    };
+    videoRecorder.onstop = () => {
+      const actualMimeType = videoRecorder.mimeType || mimeType || "video/mp4";
+      const isMp4 = actualMimeType.includes("mp4");
+      const extension = isMp4 ? "mp4" : "webm";
+      const blob = new Blob(videoRecordingChunks, { type: actualMimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = url;
+      link.download = `gesture-synth-${timestamp}.${extension}`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+      videoCanvasStream.getTracks().forEach((track) => track.stop());
+      videoCanvasStream = null;
+      videoRecorder = null;
+      videoRecordingChunks = [];
+      startVideoRecordingButton.disabled = false;
+      stopVideoRecordingButton.disabled = true;
+      setVideoRecordingStatus(`Saved local ${extension.toUpperCase()} video recording.`);
+    };
+    videoRecorder.onerror = (event) => {
+      console.error("Video recording failed:", event.error);
+      setVideoRecordingStatus("Video recording failed.", true);
+    };
+
+    videoRecorder.start(1000);
+    startVideoRecordingButton.disabled = true;
+    stopVideoRecordingButton.disabled = false;
+    setVideoRecordingStatus("Recording video and audio locally.");
+  } catch (error) {
+    console.error("Video recording could not start:", error);
+    setVideoRecordingStatus(error.message || "Video recording could not start.", true);
+  }
+});
+
+stopVideoRecordingButton.addEventListener("click", () => {
+  if (!videoRecorder || videoRecorder.state === "inactive") return;
+  videoRecorder.stop();
+  stopVideoRecordingButton.disabled = true;
+  setVideoRecordingStatus("Finalizing recording.");
 });
 
 gestureProcessingToggle.addEventListener("click", () => {
