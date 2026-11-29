@@ -26,7 +26,14 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 - Stereo panning and interface reactions based on head tilt
 - Real-time hand and face tracking with MediaPipe
 - Web Audio API synthesis
+<<<<<<< HEAD
 - Optional drums, lyrics, karaoke, and gesture guidance
+=======
+- PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
+- PedalsFX comb filter and Dirac-comb impulse-train effects
+- Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
+- Disable Gesture Synth gesture processing independently of the PedalsFX audio engine
+>>>>>>> 83d4ce09352e94a41c591ada9af69e7c2f2d91f2
 
 ## Controls
 
