@@ -22,6 +22,7 @@ const startStatusEl = document.getElementById("startStatus");
 const clipDurationInput = document.getElementById("clipDuration");
 const saveRecentClipButton = document.getElementById("saveRecentClip");
 const clipStatus = document.getElementById("clipStatus");
+const gestureProcessingToggle = document.getElementById("gestureProcessingToggle");
 const drumButton = document.getElementById("drumButton");
 const drumPanel = document.getElementById("drumPanel");
 const closeDrumPanel = document.getElementById("closeDrumPanel");
@@ -874,6 +875,7 @@ drumBpmInput.addEventListener("change", getDrumBpm);
 let hasPlayedFirstSound = false;
 let lastTrackedChord = null;
 let startupInProgress = false;
+let gestureProcessingEnabled = true;
 let clipCaptureNode = null;
 let clipCaptureSilentGain = null;
 let requestedClipFrames = 0;
@@ -979,6 +981,22 @@ saveRecentClipButton.addEventListener("click", () => {
   saveRecentClipButton.disabled = true;
   setClipStatus(`Preparing the last ${seconds} seconds…`);
   clipCaptureNode.port.postMessage({ type: "get-clip", frames: requestedClipFrames });
+});
+
+gestureProcessingToggle.addEventListener("click", () => {
+  gestureProcessingEnabled = !gestureProcessingEnabled;
+  gestureProcessingToggle.setAttribute("aria-pressed", String(gestureProcessingEnabled));
+  gestureProcessingToggle.textContent = gestureProcessingEnabled
+    ? "Turn off gesture processing"
+    : "Turn on gesture processing";
+  if (!gestureProcessingEnabled) {
+    synth.stop();
+    lastTrackedChord = null;
+    chordDisplayEl.textContent = "--";
+    qualityDisplayEl.textContent = "--";
+    volumeBarEls.forEach((bar) => bar.classList.remove("lit"));
+    ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+  }
 });
 
 startOverlayEl.addEventListener("click", async (event) => {
@@ -1517,6 +1535,10 @@ async function main() {
 
   function loop() {
   const timestampNow = performance.now();
+  if (!gestureProcessingEnabled) {
+    requestAnimationFrame(loop);
+    return;
+  }
 
   // ============================
   // 1. UPDATE MEDIAPIPE FRAME

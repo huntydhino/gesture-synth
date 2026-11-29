@@ -47,7 +47,10 @@ let chorusDepth = null;
 let chorusLfo = null;
 let delayNode = null;
 let delayFeedback = null;
+let combDelay = null;
+let combFeedback = null;
 let reverbConvolver = null;
+let diracCombConvolver = null;
 let phaserFilters = [];
 let phaserLfo = null;
 let phaserDepth = null;
@@ -65,6 +68,7 @@ let pitchBuffer = null;
 let normalizedDifference = null;
 let gateIsOpen = true;
 let reverbUpdateTimer = null;
+let diracUpdateTimer = null;
 let importedImpulseFile = null;
 let cabinetImpulseBuffer = null;
 let reverbImpulseBuffer = null;
@@ -182,6 +186,30 @@ function createReverbImpulse(duration) {
     }
   }
   return impulse;
+}
+
+function createDiracCombImpulse(spacingMs, decay) {
+  const duration = 0.75;
+  const frames = Math.max(1, Math.round(audioContext.sampleRate * duration));
+  const impulse = audioContext.createBuffer(1, frames, audioContext.sampleRate);
+  const samples = impulse.getChannelData(0);
+  const spacingFrames = Math.max(1, Math.round(audioContext.sampleRate * spacingMs / 1000));
+  for (let frame = 0, pulse = 0; frame < frames; frame += spacingFrames, pulse += 1) {
+    samples[frame] = decay ** pulse;
+  }
+  return impulse;
+}
+
+function scheduleDiracCombUpdate() {
+  clearTimeout(diracUpdateTimer);
+  diracUpdateTimer = setTimeout(() => {
+    if (audioContext && diracCombConvolver) {
+      diracCombConvolver.buffer = createDiracCombImpulse(
+        getControlValue("diracSpacing"),
+        getControlValue("diracDecay") / 100
+      );
+    }
+  }, 120);
 }
 
 function updateOctaveOutputGain() {
@@ -370,8 +398,21 @@ function createAudioGraph() {
   delayFeedbackFilter.connect(delayFeedback);
   delayFeedback.connect(delayNode);
 
+  combDelay = audioContext.createDelay(0.1);
+  combDelay.delayTime.value = getControlValue("combTime") / 1000;
+  combFeedback = audioContext.createGain();
+  combFeedback.gain.value = getControlValue("combFeedback") / 100;
+  combDelay.connect(combFeedback);
+  combFeedback.connect(combDelay);
+
   reverbConvolver = audioContext.createConvolver();
   reverbConvolver.buffer = reverbImpulseBuffer || createReverbImpulse(getControlValue("reverbDecay"));
+  diracCombConvolver = audioContext.createConvolver();
+  diracCombConvolver.normalize = false;
+  diracCombConvolver.buffer = createDiracCombImpulse(
+    getControlValue("diracSpacing"),
+    getControlValue("diracDecay") / 100
+  );
 
   phaserFilters = [800, 1200, 2000, 3200].map((frequency) => {
     const filter = audioContext.createBiquadFilter();
@@ -425,6 +466,8 @@ function createAudioGraph() {
     ["eq", [lowEq, midEq, highEq], 1],
     ["chorus", [chorusDelay], 0.35],
     ["phaser", phaserFilters, 1],
+    ["comb", [combDelay], getControlValue("combMix") / 100],
+    ["diracComb", [diracCombConvolver], getControlValue("diracMix") / 100],
     ["delay", [delayNode], getControlValue("delayMix") / 100],
     ["reverb", [reverbConvolver], getControlValue("reverbMix") / 100],
     ["cab", [cabLow, cabHigh], 1],
@@ -640,6 +683,22 @@ function updateParameter(parameter, value) {
     case "delayMix":
       setEffectMix("delay", value);
       break;
+    case "combTime":
+      smooth(combDelay.delayTime, value / 1000);
+      break;
+    case "combFeedback":
+      smooth(combFeedback.gain, value / 100);
+      break;
+    case "combMix":
+      setEffectMix("comb", value);
+      break;
+    case "diracSpacing":
+    case "diracDecay":
+      scheduleDiracCombUpdate();
+      break;
+    case "diracMix":
+      setEffectMix("diracComb", value);
+      break;
     case "reverbDecay":
       clearTimeout(reverbUpdateTimer);
       reverbUpdateTimer = setTimeout(() => {
@@ -701,7 +760,13 @@ function formatParameter(parameter, value) {
     case "phaserDepth":
       return `${value} Hz`;
     case "delayTime":
+    case "combTime":
+    case "diracSpacing":
       return `${value} ms`;
+    case "combFeedback":
+    case "combMix":
+    case "diracDecay":
+    case "diracMix":
     case "delayFeedback":
     case "delayMix":
     case "reverbMix":
@@ -741,7 +806,7 @@ function exportPreset() {
       toggle.getAttribute("aria-pressed") === "true",
     ])
   );
-  const preset = { format: "pedalsfx-preset", version: 1, parameters, effects };
+  const preset = { format: "pedalsfx-preset", version: 2, parameters, effects };
   const blob = new Blob([JSON.stringify(preset, null, 2)], { type: "application/json" });
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   downloadFile(blob, `pedalsfx-preset-${timestamp}.json`);
@@ -749,7 +814,7 @@ function exportPreset() {
 }
 
 function validatePreset(preset) {
-  if (!preset || preset.format !== "pedalsfx-preset" || preset.version !== 1) {
+  if (!preset || preset.format !== "pedalsfx-preset" || ![1, 2].includes(preset.version)) {
     throw new Error("Unsupported PedalsFX preset format or version.");
   }
   if (!preset.parameters || typeof preset.parameters !== "object" || Array.isArray(preset.parameters)) {
@@ -762,22 +827,29 @@ function validatePreset(preset) {
   const controls = Array.from(document.querySelectorAll(".pedals-knob input"));
   const parameterNames = controls.map((input) => input.dataset.param);
   const effectNames = Array.from(document.querySelectorAll("[data-toggle]"), (toggle) => toggle.dataset.toggle);
-  if (Object.keys(preset.parameters).length !== parameterNames.length ||
-      parameterNames.some((name) => !Object.hasOwn(preset.parameters, name))) {
+  const legacyParameters = parameterNames.filter((name) =>
+    !["combTime", "combFeedback", "combMix", "diracSpacing", "diracDecay", "diracMix"].includes(name)
+  );
+  const legacyEffects = effectNames.filter((name) => name !== "comb" && name !== "diracComb");
+  const expectedParameters = preset.version === 1 ? legacyParameters : parameterNames;
+  const expectedEffects = preset.version === 1 ? legacyEffects : effectNames;
+  if (Object.keys(preset.parameters).length !== expectedParameters.length ||
+      expectedParameters.some((name) => !Object.hasOwn(preset.parameters, name))) {
     throw new Error("Preset parameters do not match this PedalsFX version.");
   }
-  if (Object.keys(preset.effects).length !== effectNames.length ||
-      effectNames.some((name) => !Object.hasOwn(preset.effects, name))) {
+  if (Object.keys(preset.effects).length !== expectedEffects.length ||
+      expectedEffects.some((name) => !Object.hasOwn(preset.effects, name))) {
     throw new Error("Preset effects do not match this PedalsFX version.");
   }
 
   controls.forEach((input) => {
+    if (!Object.hasOwn(preset.parameters, input.dataset.param)) return;
     const value = preset.parameters[input.dataset.param];
     if (!Number.isFinite(value) || value < Number(input.min) || value > Number(input.max)) {
       throw new Error(`Preset value for ${input.dataset.param} is out of range.`);
     }
   });
-  effectNames.forEach((name) => {
+  expectedEffects.forEach((name) => {
     if (typeof preset.effects[name] !== "boolean") {
       throw new Error(`Preset state for ${name} must be true or false.`);
     }
@@ -792,11 +864,11 @@ async function importPreset(file) {
   validatePreset(preset);
 
   document.querySelectorAll(".pedals-knob input").forEach((input) => {
-    input.value = String(preset.parameters[input.dataset.param]);
+    input.value = String(preset.parameters[input.dataset.param] ?? input.defaultValue);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   document.querySelectorAll("[data-toggle]").forEach((toggle) => {
-    const enabled = preset.effects[toggle.dataset.toggle];
+    const enabled = preset.effects[toggle.dataset.toggle] ?? false;
     if ((toggle.getAttribute("aria-pressed") === "true") !== enabled) toggle.click();
   });
   setImportStatus(`Loaded preset: ${file.name}.`);
@@ -921,7 +993,10 @@ async function stopEngine() {
   chorusLfo = null;
   delayNode = null;
   delayFeedback = null;
+  combDelay = null;
+  combFeedback = null;
   reverbConvolver = null;
+  diracCombConvolver = null;
   phaserFilters = [];
   phaserLfo = null;
   phaserDepth = null;
@@ -942,6 +1017,8 @@ async function stopEngine() {
   gateIsOpen = true;
   clearTimeout(reverbUpdateTimer);
   reverbUpdateTimer = null;
+  clearTimeout(diracUpdateTimer);
+  diracUpdateTimer = null;
   effectBlocks.clear();
   startButton.textContent = "Start Audio Engine";
   clipLoopButton.disabled = true;
@@ -1035,8 +1112,7 @@ inputSelect.addEventListener("change", async () => {
   }
 });
 
-pedalsClose.addEventListener("click", async () => {
-  await stopEngine();
+pedalsClose.addEventListener("click", () => {
   pedalsView.classList.add("hidden");
   pedalsButton.setAttribute("aria-expanded", "false");
   pedalsButton.focus();

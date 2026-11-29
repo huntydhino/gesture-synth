@@ -13,8 +13,10 @@ https://www.instagram.com/p/DbH1BACxNCG/
 - Head tilt controls stereo panning and dynamic HUD overlay reaction
 - Real-time hand and face tracking with MediaPipe
 - Web Audio API synthesis
-- PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters
+- PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
+- PedalsFX comb filter and Dirac-comb impulse-train effects
 - Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
+- Disable Gesture Synth gesture processing independently of the PedalsFX audio engine
 
 ## Built With
 - JavaScript
