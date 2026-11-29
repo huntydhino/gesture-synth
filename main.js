@@ -1571,21 +1571,8 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
   ctx.filter = "none";
   drawGrainOverlay(volume01, canvasWidth, canvasHeight);
 
-  // Overlay simple face tracking and head tilt reaction
-  if (headTiltData && headTiltData.hasFace && headTiltData.faceLandmarks) {
-    drawFaceOverlay(
-      ctx,
-      headTiltData.faceLandmarks,
-      headTiltData,
-      dx,
-      dy,
-      dWidth,
-      dHeight
-    );
-  }
-
   // Draw hand landmarks
-  ctx.fillStyle = "#ffffff80";
+  ctx.fillStyle = "#ffffff40";
   if (handResults && handResults.landmarks) {
     for (const landmarks of handResults.landmarks) {
       for (const point of landmarks) {
