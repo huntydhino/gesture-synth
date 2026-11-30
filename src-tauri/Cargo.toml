@@ -1,9 +1,9 @@
 [package]
 name = "gesture-synth-desktop"
 version = "1.0.0"
-description = "Windows desktop VST3 host for Gesture Synth PedalFX"
+description = "Desktop VST3 host for Gesture Synth PedalFX"
 authors = ["huntydhino"]
-license = ""
+license = "LicenseRef-Gesture-Synth"
 repository = ""
 edition = "2024"
 rust-version = "1.92"

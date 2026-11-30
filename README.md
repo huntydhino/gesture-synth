@@ -1,6 +1,6 @@
 # Gesture Synth
 
-Gesture Synth is a browser-based musical instrument with an optional Windows desktop build. It uses a camera to track hand and face gestures and combines real-time MediaPipe detection with Web Audio synthesis so users can shape chords, voicing, expression, and stereo panning without a physical MIDI controller.
+Gesture Synth is a browser-based musical instrument with optional native Windows and Linux desktop builds. It uses a camera to track hand and face gestures and combines real-time MediaPipe detection with Web Audio synthesis so users can shape chords, voicing, expression, and stereo panning without a physical MIDI controller.
 
 ## Table of Contents
 
@@ -24,11 +24,12 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 - Chord selection with the left hand
 - Voicing and expression control with the right hand
 - Stereo panning and interface reactions based on head tilt
+- Dark, minimal interface with pastel pink and sage accents
 - Real-time hand and face tracking with MediaPipe
 - Web Audio API synthesis
 - Optional drums, lyrics, karaoke, and gesture guidance
 - PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
-- Optional Windows desktop VST3 effects insert with native plug-in parameter controls and live audio input/output
+- Optional desktop VST3 effects insert with native plug-in parameter controls and live audio input/output
 - PedalsFX comb filter and Dirac-comb impulse-train effects
 - Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
 - Disable Gesture Synth gesture processing independently of the PedalsFX audio engine
@@ -57,7 +58,7 @@ For the best experience, use HTTPS or localhost and allow camera access when pro
 
 ### Windows desktop VST3 host
 
-The browser version cannot load native plug-ins. For VST3 hosting, install Rust and the Microsoft C++ Build Tools, then run on Windows:
+The browser version cannot load native plug-ins. For VST3 hosting on Windows, install Rust and the Microsoft C++ Build Tools, then run:
 
 ```bash
 npm install
@@ -67,6 +68,34 @@ npm run desktop:dev
 In PedalsFX, open **VST3 Studio**, import a `.vst3` file or bundle folder, then start the insert to process live audio through the default input and output devices. Use headphones to prevent feedback. Native plug-ins execute on your computer, so only load plug-ins you trust.
 
 Create a distributable desktop build with `npm run desktop:build`. The existing browser development and GitHub Pages builds remain browser-only.
+
+### Arch Linux / CachyOS desktop build
+
+Install the Tauri Linux prerequisites and a Rust stable toolchain. On Arch-based systems, the required system packages are:
+
+```bash
+sudo pacman -Syu
+sudo pacman -S --needed \
+  webkit2gtk-4.1 base-devel curl wget file openssl \
+  appmenu-gtk-module libappindicator-gtk3 librsvg xdotool \
+  rustup nodejs npm
+rustup default stable
+```
+
+From the repository root, install the project dependencies and build the native Pacman package:
+
+```bash
+npm install
+npm run desktop:build:linux
+```
+
+The `.pkg.tar.zst` release package is written to `src-tauri/target/release/bundle/pacman/`. Install it with:
+
+```bash
+sudo pacman -U src-tauri/target/release/bundle/pacman/*.pkg.tar.zst
+```
+
+This creates a package for the Linux architecture it was built on. Niri requires no special build configuration. Plug-ins must match the host OS and architecture; Linux VST3 hosting has not yet been runtime-tested.
 
 ## Getting Started
 
@@ -110,7 +139,7 @@ The generated files are placed in `dist/`.
 ## Technology
 
 - JavaScript and the Web Audio API
-- Tauri and Rust for the optional Windows VST3 host
+- Tauri and Rust for optional native desktop builds and VST3 hosting
 - MediaPipe Hand Landmarker
 - MediaPipe Face Landmarker
 - Vite
@@ -127,7 +156,7 @@ Gesture Synth is distributed under the terms in [LICENSE](LICENSE). It permits p
 
 # Français
 
-Gesture Synth est un instrument de musique fonctionnant dans le navigateur. Il utilise une caméra pour suivre les gestes des mains et de la tête, puis combine MediaPipe à la synthèse Web Audio afin de permettre le contrôle des accords, du phrasé, de l’expression et du panoramique stéréo sans contrôleur MIDI.
+Gesture Synth est un instrument de musique fonctionnant dans le navigateur, avec des versions natives facultatives pour Windows et Linux. Il utilise une caméra pour suivre les gestes des mains et de la tête, puis combine MediaPipe à la synthèse Web Audio afin de permettre le contrôle des accords, du phrasé, de l’expression et du panoramique stéréo sans contrôleur MIDI.
 
 ## Sommaire
 
@@ -150,9 +179,10 @@ Consultez le [tutoriel de Gesture Synth sur Instagram](https://www.instagram.com
 - Sélection des accords avec la main gauche
 - Contrôle du phrasé et de l’expression avec la main droite
 - Ajustement du panoramique stéréo et réaction visuelle selon l’inclinaison de la tête
+- Interface sombre et minimaliste avec des accents rose pâle et vert sauge
 - Suivi en temps réel des mains et du visage avec MediaPipe
 - Synthèse audio avec l’API Web Audio
-- Insert VST3 natif pour la version de bureau Windows
+- Insert VST3 natif pour les versions de bureau
 - Options pour les percussions, les paroles, le karaoké et les guides gestuels
 - Enregistrement local de l’image rendue et du son, avec sauvegarde au format MP4 ou WebM
 
@@ -176,6 +206,28 @@ L’accès à la caméra et la lecture audio doivent être autorisés par une in
 - npm
 
 Pour obtenir les meilleurs résultats, utilisez HTTPS ou localhost et autorisez l’accès à la caméra lorsque le navigateur le demande.
+
+### Version de bureau Arch Linux / CachyOS
+
+Installez les prérequis Tauri pour Linux et Rust stable. Sur une distribution basée sur Arch :
+
+```bash
+sudo pacman -Syu
+sudo pacman -S --needed \
+  webkit2gtk-4.1 base-devel curl wget file openssl \
+  appmenu-gtk-module libappindicator-gtk3 librsvg xdotool \
+  rustup nodejs npm
+rustup default stable
+```
+
+Depuis la racine du dépôt, installez les dépendances du projet puis créez le paquet Pacman natif :
+
+```bash
+npm install
+npm run desktop:build:linux
+```
+
+Le paquet `.pkg.tar.zst` est généré dans `src-tauri/target/release/bundle/pacman/` et s’installe avec `sudo pacman -U src-tauri/target/release/bundle/pacman/*.pkg.tar.zst`. Niri ne nécessite aucune configuration spéciale. Les greffons doivent correspondre au système et à l’architecture de l’hôte; l’hébergement VST3 sous Linux n’a pas encore été testé en conditions réelles.
 
 ## Démarrage
 
@@ -219,6 +271,7 @@ Les fichiers générés sont placés dans le dossier `dist/`.
 ## Technologies
 
 - JavaScript et l’API Web Audio
+- Tauri et Rust pour les versions natives et l’hébergement VST3
 - MediaPipe Hand Landmarker
 - MediaPipe Face Landmarker
 - Vite

@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "desktop:build:linux": "tauri build --bundles pacman && cd src-tauri/target/release/bundle/pacman && makepkg --force"
   },
   "keywords": [],
   "author": "",
