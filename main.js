@@ -825,7 +825,7 @@ async function toggleDrumPlayback() {
     return;
   }
   if (!ensureDrumAudio()) {
-    drumStatus.textContent = "Start Gesture Synth first to enable audio.";
+    drumStatus.textContent = "Start camera first.";
     return;
   }
 
@@ -991,7 +991,7 @@ saveRecentClipButton.addEventListener("click", () => {
     return;
   }
   if (!clipCaptureNode || !synth.ctx) {
-    setClipStatus("Start Gesture Synth before saving a clip.", true);
+    setClipStatus("Start camera before saving.", true);
     return;
   }
   requestedClipFrames = seconds * synth.ctx.sampleRate;
@@ -1025,7 +1025,7 @@ startVideoRecordingButton.addEventListener("click", async () => {
     return;
   }
   if (!synth.ctx || !synth.recordingDestination) {
-    setVideoRecordingStatus("Start Gesture Synth before recording.", true);
+    setVideoRecordingStatus("Start camera before recording.", true);
     return;
   }
   if (synth.ctx.state === "suspended") await synth.ctx.resume();
@@ -1094,8 +1094,8 @@ gestureProcessingToggle.addEventListener("click", () => {
   gestureProcessingEnabled = !gestureProcessingEnabled;
   gestureProcessingToggle.setAttribute("aria-pressed", String(gestureProcessingEnabled));
   gestureProcessingToggle.textContent = gestureProcessingEnabled
-    ? "Turn off gesture processing"
-    : "Turn on gesture processing";
+    ? "Gesture on"
+    : "Gesture off";
   if (!gestureProcessingEnabled) {
     synth.stop();
     lastTrackedChord = null;
@@ -1121,6 +1121,7 @@ startOverlayEl.addEventListener("click", async (event) => {
       setClipStatus(error.message, true);
     }
     await main();
+    document.getElementById("stage").classList.add("session-active");
     startOverlayEl.style.display = "none";
     canvasEl.classList.remove("dimmed");
   } catch (error) {
@@ -1467,14 +1468,14 @@ function drawFaceOverlay(ctx, faceLandmarks, headTiltData, dx, dy, dWidth, dHeig
   // Dynamic dot color & glow reacting to head tilt
   let dotColor, glowColor;
   if (direction === "center") {
-    dotColor = "rgba(0, 240, 255, 0.75)";
-    glowColor = "#00f0ff";
+    dotColor = "rgba(172, 213, 177, 0.86)";
+    glowColor = "#acd5b1";
   } else if (direction === "left") {
-    dotColor = `rgba(255, 42, 133, ${0.75 + absTilt * 0.25})`;
-    glowColor = "#ff2a85";
+    dotColor = `rgba(224, 160, 183, ${0.75 + absTilt * 0.25})`;
+    glowColor = "#e0a0b7";
   } else {
-    dotColor = `rgba(0, 255, 157, ${0.75 + absTilt * 0.25})`;
-    glowColor = "#00ff9d";
+    dotColor = `rgba(172, 213, 177, ${0.75 + absTilt * 0.25})`;
+    glowColor = "#acd5b1";
   }
 
   // Key tracked value points for head tracking
@@ -1530,7 +1531,7 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
 
   ctx.save();
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-  ctx.fillStyle = "#020202";
+  ctx.fillStyle = "#111511";
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
   ctx.translate(canvasWidth, 0);
   ctx.scale(-1, 1);
@@ -1572,7 +1573,7 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
   drawGrainOverlay(volume01, canvasWidth, canvasHeight);
 
   // Draw hand landmarks
-  ctx.fillStyle = "#ffffff40";
+  ctx.fillStyle = "rgba(172, 213, 177, 0.58)";
   if (handResults && handResults.landmarks) {
     for (const landmarks of handResults.landmarks) {
       for (const point of landmarks) {
@@ -1866,10 +1867,10 @@ if (rawChord) {
         faceTiltDisplayEl.style.color = "var(--text)";
       } else if (cachedHeadTiltData.direction === "left") {
         faceTiltDisplayEl.textContent = `Head: ◀ -${Math.round(Math.abs(cachedHeadTiltData.angleDeg))}° (Pan L)`;
-        faceTiltDisplayEl.style.color = "#ff69b4";
+        faceTiltDisplayEl.style.color = "#e0a0b7";
       } else {
         faceTiltDisplayEl.textContent = `Head: +${Math.round(Math.abs(cachedHeadTiltData.angleDeg))}° ▶ (Pan R)`;
-        faceTiltDisplayEl.style.color = "#00ff9d";
+        faceTiltDisplayEl.style.color = "#acd5b1";
       }
     } else {
       faceTiltDisplayEl.textContent = "Head: --";

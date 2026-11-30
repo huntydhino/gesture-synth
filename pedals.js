@@ -1,3 +1,5 @@
+import { isTauri } from "@tauri-apps/api/core";
+
 const pedalsButton = document.getElementById("pedalsButton");
 const pedalsView = document.getElementById("pedalsView");
 const pedalsClose = document.getElementById("pedalsClose");
@@ -581,7 +583,7 @@ function drawScope(canvas, analyser, meter, readout, color) {
   });
 
   context.clearRect(0, 0, width, height);
-  context.strokeStyle = "#005c69";
+  context.strokeStyle = "#3b463d";
   context.lineWidth = pixelRatio;
   context.beginPath();
   context.moveTo(0, height / 2);
@@ -605,8 +607,8 @@ function drawScope(canvas, analyser, meter, readout, color) {
 
 function drawMeters(timestamp = 0) {
   if (!audioContext || audioContext.state !== "running") return;
-  drawScope(inputCanvas, inputAnalyser, inputLevel, inputReadout, "#00a8b5");
-  drawScope(outputCanvas, outputAnalyser, outputLevel, outputReadout, "#d24683");
+  drawScope(inputCanvas, inputAnalyser, inputLevel, inputReadout, "#acd5b1");
+  drawScope(outputCanvas, outputAnalyser, outputLevel, outputReadout, "#e0a0b7");
   if (timestamp - lastPitchCheck >= 120) {
     lastPitchCheck = timestamp;
     updatePitchEstimate();
@@ -952,10 +954,12 @@ irFileInput.addEventListener("change", async () => {
 pedalsButton.addEventListener("click", () => {
   pedalsView.classList.remove("hidden");
   pedalsButton.setAttribute("aria-expanded", "true");
-  refreshInputDevices().catch((error) => {
-    console.error("Could not enumerate audio input devices:", error);
-    setStatus("Could not list audio inputs. Check browser microphone permissions.", true);
-  });
+  if (!isTauri()) {
+    refreshInputDevices().catch((error) => {
+      console.error("Could not enumerate audio input devices:", error);
+      setStatus("Could not list audio inputs. Check browser microphone permissions.", true);
+    });
+  }
 });
 
 async function stopEngine() {
@@ -1118,7 +1122,7 @@ pedalsClose.addEventListener("click", () => {
   pedalsButton.focus();
 });
 
-if (navigator.mediaDevices?.addEventListener) {
+if (!isTauri() && navigator.mediaDevices?.addEventListener) {
   navigator.mediaDevices.addEventListener("devicechange", () => {
     refreshInputDevices().catch((error) => {
       console.error("Could not refresh audio input devices:", error);

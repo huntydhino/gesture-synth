@@ -1,6 +1,6 @@
 # Gesture Synth
 
-Gesture Synth is a browser-based musical instrument that uses a camera to track hand and face gestures. It combines real-time MediaPipe detection with Web Audio synthesis so users can shape chords, voicing, expression, and stereo panning without a physical MIDI controller.
+Gesture Synth is a browser-based musical instrument with an optional Windows desktop build. It uses a camera to track hand and face gestures and combines real-time MediaPipe detection with Web Audio synthesis so users can shape chords, voicing, expression, and stereo panning without a physical MIDI controller.
 
 ## Table of Contents
 
@@ -28,6 +28,7 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 - Web Audio API synthesis
 - Optional drums, lyrics, karaoke, and gesture guidance
 - PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
+- Optional Windows desktop VST3 effects insert with native plug-in parameter controls and live audio input/output
 - PedalsFX comb filter and Dirac-comb impulse-train effects
 - Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
 - Disable Gesture Synth gesture processing independently of the PedalsFX audio engine
@@ -53,6 +54,19 @@ Camera access and audio playback require user interaction in the browser.
 - npm
 
 For the best experience, use HTTPS or localhost and allow camera access when prompted.
+
+### Windows desktop VST3 host
+
+The browser version cannot load native plug-ins. For VST3 hosting, install Rust and the Microsoft C++ Build Tools, then run on Windows:
+
+```bash
+npm install
+npm run desktop:dev
+```
+
+In PedalsFX, open **VST3 Studio**, import a `.vst3` file or bundle folder, then start the insert to process live audio through the default input and output devices. Use headphones to prevent feedback. Native plug-ins execute on your computer, so only load plug-ins you trust.
+
+Create a distributable desktop build with `npm run desktop:build`. The existing browser development and GitHub Pages builds remain browser-only.
 
 ## Getting Started
 
@@ -96,6 +110,7 @@ The generated files are placed in `dist/`.
 ## Technology
 
 - JavaScript and the Web Audio API
+- Tauri and Rust for the optional Windows VST3 host
 - MediaPipe Hand Landmarker
 - MediaPipe Face Landmarker
 - Vite
@@ -137,6 +152,7 @@ Consultez le [tutoriel de Gesture Synth sur Instagram](https://www.instagram.com
 - Ajustement du panoramique stéréo et réaction visuelle selon l’inclinaison de la tête
 - Suivi en temps réel des mains et du visage avec MediaPipe
 - Synthèse audio avec l’API Web Audio
+- Insert VST3 natif pour la version de bureau Windows
 - Options pour les percussions, les paroles, le karaoké et les guides gestuels
 - Enregistrement local de l’image rendue et du son, avec sauvegarde au format MP4 ou WebM
 
