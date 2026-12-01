@@ -1,5 +1,6 @@
 import clipCaptureProcessorUrl from "./clip-capture-processor.js?url&no-inline";
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+import { isTauri } from "@tauri-apps/api/core";
 
 // ---- DOM references ----
 const videoEl = document.getElementById("webcam");
@@ -19,6 +20,7 @@ const qualityDisplayEl = document.getElementById("qualityDisplay");
 const faceTiltDisplayEl = document.getElementById("faceTiltDisplay");
 const startOverlayEl = document.getElementById("startOverlay");
 const startStatusEl = document.getElementById("startStatus");
+const isDesktopApp = isTauri();
 const clipDurationInput = document.getElementById("clipDuration");
 const saveRecentClipButton = document.getElementById("saveRecentClip");
 const clipStatus = document.getElementById("clipStatus");
@@ -1110,7 +1112,9 @@ startOverlayEl.addEventListener("click", async (event) => {
   if (event.target.closest("a") || startupInProgress) return;
 
   startupInProgress = true;
-  startStatusEl.textContent = "Starting camera, hand tracking, and face tracking. Allow camera access when your browser asks.";
+  startStatusEl.textContent = isDesktopApp
+    ? "Starting camera, hand tracking, and face tracking. Allow camera access if your operating system asks."
+    : "Starting camera, hand tracking, and face tracking. Allow camera access when your browser asks.";
   try {
     synth.ensureContext();
     try {
@@ -1127,7 +1131,9 @@ startOverlayEl.addEventListener("click", async (event) => {
   } catch (error) {
     console.error("Gesture Synth startup failed:", error);
     if (error.name === "NotAllowedError") {
-      startStatusEl.textContent = "Camera access was blocked. Allow camera access for this site in your browser settings, then click here to retry.";
+      startStatusEl.textContent = isDesktopApp
+        ? "Camera access was blocked. Check your system camera privacy settings and device permissions, then click here to retry."
+        : "Camera access was blocked. Allow camera access for this site in your browser settings, then click here to retry.";
     } else if (error.name === "NotFoundError") {
       startStatusEl.textContent = "No camera was found. Connect a camera and click here to retry.";
     } else if (error.name === "NotReadableError") {

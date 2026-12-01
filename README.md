@@ -45,7 +45,7 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 | On-screen controls | Open lyrics, drums, guidance, and audio settings |
 | Record video | Start a local recording of the canvas and audio, then save it |
 
-Camera access and audio playback require user interaction in the browser.
+Camera and audio access require a user gesture. Browser builds use browser site permissions; desktop builds route camera requests through the native webview. If desktop camera access is blocked, check your OS privacy settings and device permissions, then retry.
 
 ## Requirements
 
@@ -196,7 +196,7 @@ Consultez le [tutoriel de Gesture Synth sur Instagram](https://www.instagram.com
 | Commandes à l’écran | Ouvrir les paroles, les percussions, le guide et les réglages audio |
 | Enregistrer la vidéo | Démarrer un enregistrement local de l’image et du son, puis le sauvegarder |
 
-L’accès à la caméra et la lecture audio doivent être autorisés par une interaction avec le navigateur.
+L’accès à la caméra et la lecture audio nécessitent une interaction. Les versions navigateur utilisent les permissions du site; les versions de bureau transmettent la demande caméra à la webview native. Si l’accès est bloqué, vérifiez les réglages de confidentialité de l’OS et les droits du périphérique, puis réessayez.
 
 ## Exigences
 

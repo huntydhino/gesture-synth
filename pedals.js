@@ -152,7 +152,8 @@ function setEffectEnabled(name, enabled) {
 }
 
 function getControlValue(parameter) {
-  return Number(document.querySelector(`[data-param="${parameter}"]`).value);
+  const element = document.querySelector(`[data-param="${parameter}"]`);
+  return element ? Number(element.value) : 0;
 }
 
 function createDriveCurve(amount) {
@@ -477,7 +478,8 @@ function createAudioGraph() {
   ];
 
   chain.forEach(([name, nodes, mix]) => {
-    const enabled = document.querySelector(`[data-toggle="${name}"]`).getAttribute("aria-pressed") === "true";
+    const toggleEl = document.querySelector(`[data-toggle="${name}"]`);
+    const enabled = toggleEl ? toggleEl.getAttribute("aria-pressed") === "true" : false;
     const block = connectEffect(name, nodes, enabled, mix);
     previous.connect(block.input);
     if (name === "gate") octaveGain.connect(block.input);
@@ -485,13 +487,15 @@ function createAudioGraph() {
   });
 
   previous.connect(masterGain);
-  const limiterEnabled = document.querySelector('[data-toggle="limiter"]').getAttribute("aria-pressed") === "true";
+  const limiterToggle = document.querySelector('[data-toggle="limiter"]');
+  const limiterEnabled = limiterToggle ? limiterToggle.getAttribute("aria-pressed") === "true" : false;
   const limiterBlock = connectEffect("limiter", [limiter], limiterEnabled, 1);
   masterGain.connect(limiterBlock.input);
   limiterBlock.output.connect(outputAnalyser);
   outputAnalyser.connect(audioContext.destination);
 
-  const octaverEnabled = document.querySelector('[data-toggle="octaver"]').getAttribute("aria-pressed") === "true";
+  const octaverToggle = document.querySelector('[data-toggle="octaver"]');
+  const octaverEnabled = octaverToggle ? octaverToggle.getAttribute("aria-pressed") === "true" : false;
   effectBlocks.set("octaver", { enabled: octaverEnabled, mix: 0 });
   setEffectEnabled("octaver", octaverEnabled);
 }

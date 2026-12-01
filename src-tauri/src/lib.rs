@@ -5,7 +5,10 @@ use std::{
     thread,
     time::Duration,
 };
-use tauri::State;
+use tauri::{
+    State,
+    webview::{PermissionKind, PermissionResponse},
+};
 use vst3_host::{Plugin, playback::AudioHandle, simple};
 
 #[derive(Clone, Serialize)]
@@ -207,6 +210,10 @@ fn set_vst3_parameter(id: u32, value: f64, state: State<'_, HostState>) -> Resul
 
 pub fn run() {
     tauri::Builder::default()
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Camera => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
         .manage({
             let (commands, receiver) = mpsc::channel();
             thread::Builder::new()
