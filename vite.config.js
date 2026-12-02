@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/gesture-synth/",
+  base: process.env.TAURI_ENV_PLATFORM ? "./" : "/gesture-synth/",
 });

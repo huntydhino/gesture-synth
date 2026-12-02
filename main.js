@@ -1,5 +1,6 @@
 import clipCaptureProcessorUrl from "./clip-capture-processor.js?url&no-inline";
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+import { isTauri } from "@tauri-apps/api/core";
 
 // ---- DOM references ----
 const videoEl = document.getElementById("webcam");
@@ -23,12 +24,22 @@ const qualityDisplayEl = document.getElementById("qualityDisplay");
 const faceTiltDisplayEl = document.getElementById("faceTiltDisplay");
 const startOverlayEl = document.getElementById("startOverlay");
 const startStatusEl = document.getElementById("startStatus");
+<<<<<<< HEAD
 const clipBpmInput = document.getElementById("clipBpm");
 const clipBarsInput = document.getElementById("clipBars");
 const saveRecentClipButton = document.getElementById("saveRecentClip");
 const clipStatus = document.getElementById("clipStatus");
 const clipBeat = document.getElementById("clipBeat");
 const clipBeatLabel = document.getElementById("clipBeatLabel");
+=======
+const isDesktopApp = isTauri();
+const clipDurationInput = document.getElementById("clipDuration");
+const saveRecentClipButton = document.getElementById("saveRecentClip");
+const clipStatus = document.getElementById("clipStatus");
+const startVideoRecordingButton = document.getElementById("startVideoRecording");
+const stopVideoRecordingButton = document.getElementById("stopVideoRecording");
+const videoRecordingStatus = document.getElementById("videoRecordingStatus");
+>>>>>>> 22991af73999594045b02cfe41b37eda30096f60
 const gestureProcessingToggle = document.getElementById("gestureProcessingToggle");
 const drumButton = document.getElementById("drumButton");
 const drumPanel = document.getElementById("drumPanel");
@@ -278,7 +289,12 @@ async function setupCamera() {
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: 640, height: 480 },
+    video: {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      facingMode: { ideal: "user" },
+      frameRate: { ideal: 30, max: 60 },
+    },
     audio: false,
   });
   videoEl.srcObject = stream;
@@ -295,7 +311,7 @@ async function setupCamera() {
 // ---- MediaPipe setup ----
 async function setupVisionTasks() {
   const vision = await FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
   );
   const [handLandmarker, faceLandmarker] = await Promise.all([
     HandLandmarker.createFromOptions(vision, {
@@ -306,6 +322,9 @@ async function setupVisionTasks() {
       },
       runningMode: "VIDEO",
       numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
     }),
     FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
@@ -590,6 +609,7 @@ class SynthEngine {
     this.reverb = null;
     this.reverbGain = null;
     this.outputGain = null;
+    this.recordingDestination = null;
     this.oscillators = [];
     this.currentKey = null;
   }
@@ -633,6 +653,8 @@ class SynthEngine {
     this.reverb.connect(this.reverbGain);
     this.reverbGain.connect(this.outputGain);
     this.outputGain.connect(this.ctx.destination);
+    this.recordingDestination = this.ctx.createMediaStreamDestination();
+    this.outputGain.connect(this.recordingDestination);
   }
 
   createReverbImpulse(duration, decay) {
@@ -899,7 +921,7 @@ async function toggleDrumPlayback() {
     return;
   }
   if (!ensureDrumAudio()) {
-    drumStatus.textContent = "Start Gesture Synth first to enable audio.";
+    drumStatus.textContent = "Start camera first.";
     return;
   }
 
@@ -967,8 +989,14 @@ let gestureProcessingEnabled = true;
 let clipCaptureNode = null;
 let clipCaptureSilentGain = null;
 let requestedClipFrames = 0;
+<<<<<<< HEAD
 let clipBeatAnimation = null;
 let clipLoopTiming = null;
+=======
+let videoRecorder = null;
+let videoRecordingChunks = [];
+let videoCanvasStream = null;
+>>>>>>> 22991af73999594045b02cfe41b37eda30096f60
 
 function setClipStatus(message, isError = false) {
   clipStatus.textContent = message;
@@ -1100,7 +1128,11 @@ saveRecentClipButton.addEventListener("click", () => {
     return;
   }
   if (!clipCaptureNode || !synth.ctx) {
+<<<<<<< HEAD
     setClipStatus("Start Gesture Synth before recording a loop.", true);
+=======
+    setClipStatus("Start camera before saving.", true);
+>>>>>>> 22991af73999594045b02cfe41b37eda30096f60
     return;
   }
 
@@ -1126,12 +1158,102 @@ saveRecentClipButton.addEventListener("click", () => {
   clipBeatAnimation = requestAnimationFrame(updateClipBeat);
 });
 
+function setVideoRecordingStatus(message, isError = false) {
+  videoRecordingStatus.textContent = message;
+  videoRecordingStatus.dataset.state = isError ? "error" : "ready";
+}
+
+function getPreferredVideoRecordingMimeType() {
+  if (!window.MediaRecorder) return "";
+
+  const mimeTypes = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+
+  return mimeTypes.find((mimeType) => MediaRecorder.isTypeSupported(mimeType)) || "";
+}
+
+startVideoRecordingButton.addEventListener("click", async () => {
+  if (videoRecorder || typeof canvasEl.captureStream !== "function") {
+    setVideoRecordingStatus("Video recording is not available in this browser.", true);
+    return;
+  }
+  if (!synth.ctx || !synth.recordingDestination) {
+    setVideoRecordingStatus("Start camera before recording.", true);
+    return;
+  }
+  if (synth.ctx.state === "suspended") await synth.ctx.resume();
+
+  const mimeType = getPreferredVideoRecordingMimeType();
+  if (!window.MediaRecorder) {
+    setVideoRecordingStatus("MediaRecorder is not supported by this browser.", true);
+    return;
+  }
+
+  try {
+    videoCanvasStream = canvasEl.captureStream(30);
+    synth.recordingDestination.stream.getAudioTracks().forEach((track) => {
+      videoCanvasStream.addTrack(track);
+    });
+
+    videoRecordingChunks = [];
+    videoRecorder = new MediaRecorder(videoCanvasStream, mimeType ? { mimeType } : undefined);
+    videoRecorder.ondataavailable = (event) => {
+      if (event.data.size > 0) videoRecordingChunks.push(event.data);
+    };
+    videoRecorder.onstop = () => {
+      const actualMimeType = videoRecorder.mimeType || mimeType || "video/mp4";
+      const isMp4 = actualMimeType.includes("mp4");
+      const extension = isMp4 ? "mp4" : "webm";
+      const blob = new Blob(videoRecordingChunks, { type: actualMimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = url;
+      link.download = `gesture-synth-${timestamp}.${extension}`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+      videoCanvasStream.getTracks().forEach((track) => track.stop());
+      videoCanvasStream = null;
+      videoRecorder = null;
+      videoRecordingChunks = [];
+      startVideoRecordingButton.disabled = false;
+      stopVideoRecordingButton.disabled = true;
+      setVideoRecordingStatus(`Saved local ${extension.toUpperCase()} video recording.`);
+    };
+    videoRecorder.onerror = (event) => {
+      console.error("Video recording failed:", event.error);
+      setVideoRecordingStatus("Video recording failed.", true);
+    };
+
+    videoRecorder.start(1000);
+    startVideoRecordingButton.disabled = true;
+    stopVideoRecordingButton.disabled = false;
+    setVideoRecordingStatus("Recording video and audio locally.");
+  } catch (error) {
+    console.error("Video recording could not start:", error);
+    setVideoRecordingStatus(error.message || "Video recording could not start.", true);
+  }
+});
+
+stopVideoRecordingButton.addEventListener("click", () => {
+  if (!videoRecorder || videoRecorder.state === "inactive") return;
+  videoRecorder.stop();
+  stopVideoRecordingButton.disabled = true;
+  setVideoRecordingStatus("Finalizing recording.");
+});
+
 gestureProcessingToggle.addEventListener("click", () => {
   gestureProcessingEnabled = !gestureProcessingEnabled;
   gestureProcessingToggle.setAttribute("aria-pressed", String(gestureProcessingEnabled));
   gestureProcessingToggle.textContent = gestureProcessingEnabled
-    ? "Turn off gesture processing"
-    : "Turn on gesture processing";
+    ? "Gesture on"
+    : "Gesture off";
   if (!gestureProcessingEnabled) {
     synth.stop();
     lastTrackedChord = null;
@@ -1146,7 +1268,9 @@ startOverlayEl.addEventListener("click", async (event) => {
   if (event.target.closest("a") || startupInProgress) return;
 
   startupInProgress = true;
-  startStatusEl.textContent = "Starting camera, hand tracking, and face tracking. Allow camera access when your browser asks.";
+  startStatusEl.textContent = isDesktopApp
+    ? "Starting camera, hand tracking, and face tracking. Allow camera access if your operating system asks."
+    : "Starting camera, hand tracking, and face tracking. Allow camera access when your browser asks.";
   try {
     synth.ensureContext();
     try {
@@ -1157,12 +1281,15 @@ startOverlayEl.addEventListener("click", async (event) => {
       setClipStatus(error.message, true);
     }
     await main();
+    document.getElementById("stage").classList.add("session-active");
     startOverlayEl.style.display = "none";
     canvasEl.classList.remove("dimmed");
   } catch (error) {
     console.error("Gesture Synth startup failed:", error);
     if (error.name === "NotAllowedError") {
-      startStatusEl.textContent = "Camera access was blocked. Allow camera access for this site in your browser settings, then click here to retry.";
+      startStatusEl.textContent = isDesktopApp
+        ? "Camera access was blocked. Check your system camera privacy settings and device permissions, then click here to retry."
+        : "Camera access was blocked. Allow camera access for this site in your browser settings, then click here to retry.";
     } else if (error.name === "NotFoundError") {
       startStatusEl.textContent = "No camera was found. Connect a camera and click here to retry.";
     } else if (error.name === "NotReadableError") {
@@ -1414,22 +1541,21 @@ lyricsSearchForm.addEventListener("submit", async (event) => {
   }
 });
 
-// Computes a "cover" crop rect in source-video pixel space: the largest
-// centered rectangle matching the destination's aspect ratio, so the
-// video fills the screen (height fit, width cropped) with zero stretch.
-function computeCoverRect(srcW, srcH, dstW, dstH) {
+// Computes the largest aspect-preserving rectangle that fits inside the
+// destination. Unlike a cover crop, this keeps the complete camera frame.
+function computeContainRect(srcW, srcH, dstW, dstH) {
   const srcRatio = srcW / srcH;
   const dstRatio = dstW / dstH;
 
   if (srcRatio > dstRatio) {
-    const sHeight = srcH;
-    const sWidth = srcH * dstRatio;
-    return { sx: (srcW - sWidth) / 2, sy: 0, sWidth, sHeight };
-  } else {
-    const sWidth = srcW;
-    const sHeight = srcW / dstRatio;
-    return { sx: 0, sy: (srcH - sHeight) / 2, sWidth, sHeight };
+    const dWidth = dstW;
+    const dHeight = dstW / srcRatio;
+    return { dx: 0, dy: (dstH - dHeight) / 2, dWidth, dHeight };
   }
+
+  const dHeight = dstH;
+  const dWidth = dstH * srcRatio;
+  return { dx: (dstW - dWidth) / 2, dy: 0, dWidth, dHeight };
 }
 
 function drawGrainOverlay(volume01, canvasWidth, canvasHeight) {
@@ -1505,15 +1631,13 @@ function getHeadTiltFromFaceLandmarks(landmarks) {
   };
 }
 
-function drawFaceOverlay(ctx, faceLandmarks, headTiltData, srcW, srcH, sx, sy, sWidth, sHeight, canvasWidth, canvasHeight) {
+function drawFaceOverlay(ctx, faceLandmarks, headTiltData, dx, dy, dWidth, dHeight) {
   if (!faceLandmarks || faceLandmarks.length < 300) return;
 
   const toCanvas = (p) => {
-    const videoPx = p.x * srcW;
-    const videoPy = p.y * srcH;
     return {
-      x: ((videoPx - sx) / sWidth) * canvasWidth,
-      y: ((videoPy - sy) / sHeight) * canvasHeight,
+      x: dx + p.x * dWidth,
+      y: dy + p.y * dHeight,
     };
   };
 
@@ -1523,14 +1647,14 @@ function drawFaceOverlay(ctx, faceLandmarks, headTiltData, srcW, srcH, sx, sy, s
   // Dynamic dot color & glow reacting to head tilt
   let dotColor, glowColor;
   if (direction === "center") {
-    dotColor = "rgba(0, 240, 255, 0.75)";
-    glowColor = "#00f0ff";
+    dotColor = "rgba(172, 213, 177, 0.86)";
+    glowColor = "#acd5b1";
   } else if (direction === "left") {
-    dotColor = `rgba(255, 42, 133, ${0.75 + absTilt * 0.25})`;
-    glowColor = "#ff2a85";
+    dotColor = `rgba(224, 160, 183, ${0.75 + absTilt * 0.25})`;
+    glowColor = "#e0a0b7";
   } else {
-    dotColor = `rgba(0, 255, 157, ${0.75 + absTilt * 0.25})`;
-    glowColor = "#00ff9d";
+    dotColor = `rgba(172, 213, 177, ${0.75 + absTilt * 0.25})`;
+    glowColor = "#acd5b1";
   }
 
   // Key tracked value points for head tracking
@@ -1582,10 +1706,12 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
   const srcH = videoEl.videoHeight;
   if (!srcW || !srcH) return;
 
-  const { sx, sy, sWidth, sHeight } = computeCoverRect(srcW, srcH, canvasWidth, canvasHeight);
+  const { dx, dy, dWidth, dHeight } = computeContainRect(srcW, srcH, canvasWidth, canvasHeight);
 
   ctx.save();
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+  ctx.fillStyle = "#111511";
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
   ctx.translate(canvasWidth, 0);
   ctx.scale(-1, 1);
 
@@ -1594,20 +1720,20 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
     ctx.filter = `blur(${blurRadius}px)`;
     ctx.drawImage(
       videoEl,
-      sx,
-      sy,
-      sWidth,
-      sHeight,
-      -blurRadius,
-      -blurRadius,
-      canvasWidth + blurRadius * 2,
-      canvasHeight + blurRadius * 2
+      0,
+      0,
+      srcW,
+      srcH,
+      dx - blurRadius,
+      dy - blurRadius,
+      dWidth + blurRadius * 2,
+      dHeight + blurRadius * 2
     );
   } else {
     ctx.filter = "none";
     const pixelSize = Math.round(1 + filterTilt * 30);
     if (pixelSize < 2 || !pixelationCtx) {
-      ctx.drawImage(videoEl, sx, sy, sWidth, sHeight, 0, 0, canvasWidth, canvasHeight);
+      ctx.drawImage(videoEl, 0, 0, srcW, srcH, dx, dy, dWidth, dHeight);
     } else {
       const pixelWidth = Math.max(1, Math.ceil(canvasWidth / pixelSize));
       const pixelHeight = Math.max(1, Math.ceil(canvasHeight / pixelSize));
@@ -1616,41 +1742,22 @@ function drawFrame(handResults, faceResults, canvasWidth, canvasHeight, filterTi
         pixelationCanvas.height = pixelHeight;
       }
 
-      pixelationCtx.drawImage(videoEl, sx, sy, sWidth, sHeight, 0, 0, pixelWidth, pixelHeight);
+      pixelationCtx.drawImage(videoEl, 0, 0, srcW, srcH, 0, 0, pixelWidth, pixelHeight);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(pixelationCanvas, 0, 0, pixelWidth, pixelHeight, 0, 0, canvasWidth, canvasHeight);
+      ctx.drawImage(pixelationCanvas, 0, 0, pixelWidth, pixelHeight, dx, dy, dWidth, dHeight);
     }
   }
 
   ctx.filter = "none";
   drawGrainOverlay(volume01, canvasWidth, canvasHeight);
 
-  // Overlay simple face tracking and head tilt reaction
-  if (headTiltData && headTiltData.hasFace && headTiltData.faceLandmarks) {
-    drawFaceOverlay(
-      ctx,
-      headTiltData.faceLandmarks,
-      headTiltData,
-      srcW,
-      srcH,
-      sx,
-      sy,
-      sWidth,
-      sHeight,
-      canvasWidth,
-      canvasHeight
-    );
-  }
-
   // Draw hand landmarks
-  ctx.fillStyle = "#ffffff80";
+  ctx.fillStyle = "rgba(172, 213, 177, 0.58)";
   if (handResults && handResults.landmarks) {
     for (const landmarks of handResults.landmarks) {
       for (const point of landmarks) {
-        const videoPx = point.x * srcW;
-        const videoPy = point.y * srcH;
-        const canvasX = ((videoPx - sx) / sWidth) * canvasWidth;
-        const canvasY = ((videoPy - sy) / sHeight) * canvasHeight;
+        const canvasX = dx + point.x * dWidth;
+        const canvasY = dy + point.y * dHeight;
 
         ctx.beginPath();
         ctx.arc(canvasX, canvasY, 4, 0, Math.PI * 2);
@@ -1939,10 +2046,10 @@ if (rawChord) {
         faceTiltDisplayEl.style.color = "var(--text)";
       } else if (cachedHeadTiltData.direction === "left") {
         faceTiltDisplayEl.textContent = `Head: ◀ -${Math.round(Math.abs(cachedHeadTiltData.angleDeg))}° (Pan L)`;
-        faceTiltDisplayEl.style.color = "#ff69b4";
+        faceTiltDisplayEl.style.color = "#e0a0b7";
       } else {
         faceTiltDisplayEl.textContent = `Head: +${Math.round(Math.abs(cachedHeadTiltData.angleDeg))}° ▶ (Pan R)`;
-        faceTiltDisplayEl.style.color = "#00ff9d";
+        faceTiltDisplayEl.style.color = "#acd5b1";
       }
     } else {
       faceTiltDisplayEl.textContent = "Head: --";
