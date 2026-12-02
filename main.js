@@ -24,22 +24,16 @@ const qualityDisplayEl = document.getElementById("qualityDisplay");
 const faceTiltDisplayEl = document.getElementById("faceTiltDisplay");
 const startOverlayEl = document.getElementById("startOverlay");
 const startStatusEl = document.getElementById("startStatus");
-<<<<<<< HEAD
 const clipBpmInput = document.getElementById("clipBpm");
 const clipBarsInput = document.getElementById("clipBars");
 const saveRecentClipButton = document.getElementById("saveRecentClip");
 const clipStatus = document.getElementById("clipStatus");
 const clipBeat = document.getElementById("clipBeat");
 const clipBeatLabel = document.getElementById("clipBeatLabel");
-=======
 const isDesktopApp = isTauri();
-const clipDurationInput = document.getElementById("clipDuration");
-const saveRecentClipButton = document.getElementById("saveRecentClip");
-const clipStatus = document.getElementById("clipStatus");
 const startVideoRecordingButton = document.getElementById("startVideoRecording");
 const stopVideoRecordingButton = document.getElementById("stopVideoRecording");
 const videoRecordingStatus = document.getElementById("videoRecordingStatus");
->>>>>>> 22991af73999594045b02cfe41b37eda30096f60
 const gestureProcessingToggle = document.getElementById("gestureProcessingToggle");
 const drumButton = document.getElementById("drumButton");
 const drumPanel = document.getElementById("drumPanel");
@@ -989,14 +983,11 @@ let gestureProcessingEnabled = true;
 let clipCaptureNode = null;
 let clipCaptureSilentGain = null;
 let requestedClipFrames = 0;
-<<<<<<< HEAD
 let clipBeatAnimation = null;
 let clipLoopTiming = null;
-=======
 let videoRecorder = null;
 let videoRecordingChunks = [];
 let videoCanvasStream = null;
->>>>>>> 22991af73999594045b02cfe41b37eda30096f60
 
 function setClipStatus(message, isError = false) {
   clipStatus.textContent = message;
@@ -1128,11 +1119,7 @@ saveRecentClipButton.addEventListener("click", () => {
     return;
   }
   if (!clipCaptureNode || !synth.ctx) {
-<<<<<<< HEAD
     setClipStatus("Start Gesture Synth before recording a loop.", true);
-=======
-    setClipStatus("Start camera before saving.", true);
->>>>>>> 22991af73999594045b02cfe41b37eda30096f60
     return;
   }
 
