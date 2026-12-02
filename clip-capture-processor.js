@@ -6,10 +6,20 @@ class RecentClipCaptureProcessor extends AudioWorkletProcessor {
     this.rightRing = new Float32Array(this.capacityFrames);
     this.writeIndex = 0;
     this.framesWritten = 0;
+    this.loopCapture = null;
 
     this.port.onmessage = (event) => {
-      if (event.data.type !== "get-clip") return;
-      this.sendRecentClip(event.data.frames);
+      if (event.data.type === "get-clip") {
+        this.sendRecentClip(event.data.frames);
+      } else if (event.data.type === "capture-loop") {
+        this.loopCapture = {
+          startFrame: event.data.startFrame,
+          frames: event.data.frames,
+          capturedFrames: 0,
+          left: new Float32Array(event.data.frames),
+          right: new Float32Array(event.data.frames),
+        };
+      }
     };
   }
 
@@ -27,6 +37,31 @@ class RecentClipCaptureProcessor extends AudioWorkletProcessor {
       this.writeIndex = (this.writeIndex + 1) % this.capacityFrames;
     }
     this.framesWritten = Math.min(this.capacityFrames, this.framesWritten + left.length);
+
+    if (this.loopCapture) {
+      const capture = this.loopCapture;
+      const blockStartFrame = currentFrame;
+      const firstFrame = Math.max(0, capture.startFrame - blockStartFrame);
+      const lastFrame = Math.min(left.length, capture.startFrame + capture.frames - blockStartFrame);
+      if (lastFrame > firstFrame) {
+        const captureOffset = blockStartFrame + firstFrame - capture.startFrame;
+        capture.left.set(left.subarray(firstFrame, lastFrame), captureOffset);
+        capture.right.set(right.subarray(firstFrame, lastFrame), captureOffset);
+        capture.capturedFrames += lastFrame - firstFrame;
+      }
+
+      if (capture.capturedFrames === capture.frames) {
+        this.loopCapture = null;
+        this.port.postMessage({
+          type: "clip-data",
+          left: capture.left.buffer,
+          right: capture.right.buffer,
+          sampleRate,
+          frames: capture.frames,
+        }, [capture.left.buffer, capture.right.buffer]);
+      }
+    }
+
     return true;
   }
 
