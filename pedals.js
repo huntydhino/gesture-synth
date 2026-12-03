@@ -29,12 +29,23 @@ const importStatus = document.getElementById("pedalsImportStatus");
 const pitchNote = document.getElementById("pedalsPitchNote");
 const pitchStatus = document.getElementById("pedalsPitchStatus");
 const PITCH_DECIMATION = 6;
+// Gamepad API indices for the Linux controls exposed by the Wii guitar.
+const GUITAR_BUTTONS = {
+  frets: [0, 1, 2, 3, 4],
+  select: 8,
+  start: 9,
+  strumUp: 12,
+  strumDown: 13,
+};
+const GUITAR_AXES = { x: 0, y: 1, hat1x: 2 };
 
 let audioContext = null;
 let inputStream = null;
 let inputSource = null;
-let guitarStrumState = { up: false, down: false, primed: false };
+let guitarStrumState = { up: false, down: false, start: false, select: false, primed: false };
 let guitarControllerConnected = false;
+let guitarOctaveShift = 0;
+const guitarVoices = new Set();
 let clipSource = null;
 let clipBuffer = null;
 let importedClipFile = null;
@@ -154,24 +165,27 @@ function disconnectAudioInput() {
 }
 
 function strumGuitar(gamepad) {
-  const frets = gamepad.buttons.slice(0, 5);
   let fret = 0;
-  frets.forEach((button, index) => {
-    if (button?.pressed) fret = index + 1;
+  GUITAR_BUTTONS.frets.forEach((buttonIndex, index) => {
+    if (gamepad.buttons[buttonIndex]?.pressed) fret = index + 1;
   });
-  const up = Boolean(gamepad.buttons[5]?.pressed || gamepad.buttons[12]?.pressed) ||
-    (gamepad.axes[1] ?? 0) < -0.6;
-  const down = Boolean(gamepad.buttons[6]?.pressed || gamepad.buttons[13]?.pressed) ||
-    (gamepad.axes[1] ?? 0) > 0.6;
+  const up = Boolean(gamepad.buttons[GUITAR_BUTTONS.strumUp]?.pressed);
+  const down = Boolean(gamepad.buttons[GUITAR_BUTTONS.strumDown]?.pressed);
+  const start = Boolean(gamepad.buttons[GUITAR_BUTTONS.start]?.pressed);
+  const select = Boolean(gamepad.buttons[GUITAR_BUTTONS.select]?.pressed);
 
   if (!guitarStrumState.primed) {
-    guitarStrumState = { up, down, primed: true };
+    guitarStrumState = { up, down, start, select, primed: true };
+    updateGuitarVoicePitch(gamepad);
     return;
   }
+  if (start && !guitarStrumState.start) guitarOctaveShift = Math.min(2, guitarOctaveShift + 1);
+  if (select && !guitarStrumState.select) guitarOctaveShift = Math.max(-2, guitarOctaveShift - 1);
   if ((up && !guitarStrumState.up) || (down && !guitarStrumState.down)) {
     playGuitarNote(40 + fret);
   }
-  guitarStrumState = { up, down, primed: true };
+  guitarStrumState = { up, down, start, select, primed: true };
+  updateGuitarVoicePitch(gamepad);
 }
 
 function playGuitarNote(midiNote) {
@@ -188,12 +202,30 @@ function playGuitarNote(midiNote) {
   fundamental.type = "sawtooth";
   fundamental.frequency.setValueAtTime(frequency, now);
   fundamental.connect(voice);
+  const activeVoice = { midiNote, oscillator: fundamental, voice };
+  guitarVoices.add(activeVoice);
   fundamental.start(now);
   fundamental.stop(now + 1.21);
   fundamental.onended = () => {
+    guitarVoices.delete(activeVoice);
     fundamental.disconnect();
     voice.disconnect();
   };
+}
+
+function updateGuitarVoicePitch(gamepad) {
+  if (!audioContext || guitarVoices.size === 0) return;
+  const pitchBend = (gamepad.axes[GUITAR_AXES.x] ?? 0) * 2;
+  const semitoneShift = Math.round((gamepad.axes[GUITAR_AXES.hat1x] ?? 0) * 12);
+  const vibrato = (gamepad.axes[GUITAR_AXES.y] ?? 0) * 24 *
+    Math.sin(audioContext.currentTime * 2 * Math.PI * 5);
+  const now = audioContext.currentTime;
+  guitarVoices.forEach(({ midiNote, oscillator }) => {
+    const frequency = 440 * 2 ** (
+      (midiNote + guitarOctaveShift * 12 + semitoneShift + pitchBend + vibrato / 100 - 69) / 12
+    );
+    oscillator.frequency.setTargetAtTime(frequency, now, 0.015);
+  });
 }
 
 function connectEffect(name, nodes, enabled = true, mix = 1) {
@@ -711,7 +743,7 @@ function drawMeters(timestamp = 0) {
       }
       strumGuitar(gamepad);
     } else {
-      guitarStrumState = { up: false, down: false, primed: false };
+      guitarStrumState = { up: false, down: false, start: false, select: false, primed: false };
       if (guitarControllerConnected) {
         guitarControllerConnected = false;
         setStatus("Wii guitar disconnected. Reconnect it and refresh controllers.", true);
@@ -1086,6 +1118,7 @@ async function stopEngine() {
     }
   }
   audioContext = null;
+  guitarVoices.clear();
   inputGain = null;
   inputAnalyser = null;
   pitchAnalyser = null;
@@ -1127,8 +1160,9 @@ async function stopEngine() {
   lastInputRms = 0;
   lastDetectedFrequency = null;
   gateIsOpen = true;
-  guitarStrumState = { up: false, down: false, primed: false };
+  guitarStrumState = { up: false, down: false, start: false, select: false, primed: false };
   guitarControllerConnected = false;
+  guitarOctaveShift = 0;
   clearTimeout(reverbUpdateTimer);
   reverbUpdateTimer = null;
   clearTimeout(diracUpdateTimer);
@@ -1178,7 +1212,7 @@ startButton.addEventListener("click", async () => {
       await decodeImportedClip();
     } else if (inputSourceSelect.value === "guitar") {
       disconnectAudioInput();
-      guitarStrumState = { up: false, down: false, primed: false };
+      guitarStrumState = { up: false, down: false, start: false, select: false, primed: false };
       guitarControllerConnected = true;
     } else {
       await requestInput();
@@ -1251,7 +1285,7 @@ inputSelect.addEventListener("change", async () => {
 
 inputSourceSelect.addEventListener("change", async () => {
   updateInputSourceUI();
-  guitarStrumState = { up: false, down: false, primed: false };
+  guitarStrumState = { up: false, down: false, start: false, select: false, primed: false };
   if (!audioContext || clipSource) return;
   if (inputSourceSelect.value === "guitar") {
     disconnectAudioInput();
@@ -1271,7 +1305,8 @@ inputSourceSelect.addEventListener("change", async () => {
 
 refreshGamepadsButton.addEventListener("click", refreshGamepads);
 gamepadSelect.addEventListener("change", () => {
-  guitarStrumState = { up: false, down: false, primed: false };
+  guitarStrumState = { up: false, down: false, start: false, select: false, primed: false };
+  guitarOctaveShift = 0;
   guitarControllerConnected = false;
   if (audioContext && inputSourceSelect.value === "guitar") {
     setStatus("Controller selected · hold a fret and strum to play.");

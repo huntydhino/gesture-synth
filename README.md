@@ -55,7 +55,7 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 
 Camera and audio access require a user gesture. Browser builds use browser site permissions; desktop builds route camera requests through the native webview. If desktop camera access is blocked, check your OS privacy settings and device permissions, then retry.
 
-PedalsFX can also use a Bluetooth Wii guitar controller through the browser Gamepad API. Pair it in your system Bluetooth settings, choose **Wii guitar controller** as the input source, press a controller button, refresh the controller list, and select the guitar. The default mapping uses buttons 0–4 for frets and buttons 5–6, D-pad up/down, or the vertical stick for strumming.
+PedalsFX can also use a Bluetooth Wii guitar controller through the browser Gamepad API. Pair it in your system Bluetooth settings, choose **Wii guitar controller** as the input source, press a controller button, refresh the controller list, and select the guitar. BTN_1–BTN_5 are frets, BTN_DPAD_UP/DOWN strum, BTN_START/SELECT shift octave, ABS_X bends pitch, ABS_Y adds vibrato, and ABS_HAT1X shifts pitch by semitones.
 
 ## Requirements
 
