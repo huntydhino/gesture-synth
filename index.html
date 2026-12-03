@@ -959,12 +959,56 @@ html, body {
   margin: 20px 0;
 }
 
+.pedals-guitar-tools {
+  margin: -8px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--dark-teal);
+  border-radius: 6px;
+  background: #090909;
+}
+
+.pedals-guitar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pedals-guitar-tools button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--dark-teal);
+  border-radius: 4px;
+  background: var(--crimson-violet);
+  color: var(--text);
+  font: 12px monospace;
+  cursor: pointer;
+}
+
+.pedals-guitar-tools button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#pedalsGuitarCalibrationStatus {
+  margin: 10px 0 0;
+  color: var(--muted-text);
+  font-size: 11px;
+}
+
+#pedalsGuitarCalibrationStatus[data-state="error"] {
+  color: #ff8e9e;
+}
+
 .pedals-device {
   display: grid;
   flex: 1 1 320px;
   gap: 6px;
   color: var(--muted-text);
   font-size: 12px;
+}
+
+.pedals-device[hidden] {
+  display: none;
 }
 
 #pedalsInput,
@@ -3008,6 +3052,16 @@ button:disabled {
         Frets: BTN_1–BTN_5 · strum: BTN_DPAD_UP/DOWN · START/SELECT: octave up/down ·
         ABS_X: pitch bend · ABS_Y: vibrato · ABS_HAT1X: semitone shift.
       </p>
+      <div id="pedalsGuitarTools" class="pedals-guitar-tools" hidden>
+        <div class="pedals-guitar-actions">
+          <button id="pedalsGuitarCalibrate" type="button">Calibrate controller</button>
+          <button id="pedalsGuitarCancelCalibration" type="button" hidden>Cancel calibration</button>
+        </div>
+        <p id="pedalsGuitarCalibrationStatus" role="status" aria-live="polite">
+          Controller layouts vary between browsers. Calibrate by pressing one prompted button
+          or moving one prompted axis at a time.
+        </p>
+      </div>
       <div id="pedalsClipTools" aria-label="Gesture Synth clip looper">
         <label class="pedals-file-label" for="pedalsClipFile">Import gesture clip</label>
         <input id="pedalsClipFile" class="pedals-file-input" type="file" accept="audio/*,.wav">
