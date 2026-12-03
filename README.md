@@ -27,11 +27,19 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 - Dark, minimal interface with pastel pink and sage accents
 - Real-time hand and face tracking with MediaPipe
 - Web Audio API synthesis
+<<<<<<< HEAD
+- Six sound presets with live brightness, resonance, detune, and reverb controls
+=======
 - Optional drums, lyrics, karaoke, and gesture guidance
+<<<<<<< HEAD
 - PedalsFX effects processor with selectable audio input or Wii guitar controller, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
+=======
+>>>>>>> 22991af73999594045b02cfe41b37eda30096f60
+- PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
+>>>>>>> c36a16307fcb4f4596c3618a93bfcfe38cf5239b
 - Optional desktop VST3 effects insert with native plug-in parameter controls and live audio input/output
 - PedalsFX comb filter and Dirac-comb impulse-train effects
-- Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
+- Record tempo-synced 1-, 2-, or 4-bar Gesture Synth loops with a visual count-in, save as WAV, and loop them through PedalsFX
 - Disable Gesture Synth gesture processing independently of the PedalsFX audio engine
 - Record the rendered canvas and synth audio locally, then save the result as MP4 or WebM
 

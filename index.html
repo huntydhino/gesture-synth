@@ -74,6 +74,7 @@ html, body {
 #lyricsButton,
 #drumButton,
 #keySelect,
+#soundButton,
 #toneSelect,
 #guideToggle {
   padding: 7px 10px;
@@ -492,6 +493,10 @@ html, body {
 }
 
 @media (max-width: 520px) {
+  #soundPanel {
+    max-height: calc(100dvh - 148px);
+  }
+
   #lyricsPanel {
     top: 12px;
     right: 12px;
@@ -565,11 +570,113 @@ html, body {
   left: 12px;
   z-index: 5;
 }
-#toneSelect {
+#soundButton {
   position: absolute;
   top: 48px;
   left: 12px;
   z-index: 5;
+}
+
+#toneSelect {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--text);
+  font: inherit;
+}
+
+#soundPanel {
+  position: absolute;
+  top: 94px;
+  left: 18px;
+  z-index: 13;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 36px));
+  max-height: calc(100dvh - 112px);
+  padding: 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  border: 1px solid var(--outline);
+  border-radius: 22px;
+  background: rgba(27, 32, 28, 0.96);
+  color: var(--text);
+  font-family: inherit;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+#soundPanel.hidden {
+  display: none;
+}
+
+.sound-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sound-panel-header h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+}
+
+#closeSoundPanel {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: var(--surface-container);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.sound-control {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  background: rgba(37, 44, 38, 0.72);
+  color: var(--muted-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sound-control output {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.sound-control input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--green);
+}
+
+#soundPanel select:focus-visible,
+#soundPanel button:focus-visible,
+#soundPanel input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+#soundPresetStatus {
+  min-height: 14px;
+  margin: 0;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 #guideToggle {
@@ -1254,9 +1361,12 @@ html, body {
   right: 12px;
   z-index: 6;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
+  max-width: min(390px, calc(100vw - 24px));
   padding: 5px 7px;
+  box-sizing: border-box;
   border: 1px solid var(--dark-teal);
   border-radius: 5px;
   background: rgba(2,2,2,0.82);
@@ -1264,14 +1374,56 @@ html, body {
   font: 12px monospace;
 }
 
-#clipDuration {
-  width: 46px;
+#clipBpm,
+#clipBars {
+  height: 28px;
   padding: 4px;
   border: 1px solid var(--dark-teal);
   border-radius: 3px;
   background: var(--black-forest);
   color: var(--text);
   font: 12px monospace;
+}
+
+#clipBpm {
+  width: 48px;
+}
+
+#clipBars {
+  width: 54px;
+}
+
+#clipBeat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.clip-beat {
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgba(255,255,255,0.5);
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+}
+
+.clip-beat:first-child {
+  width: 10px;
+  height: 10px;
+  border-color: var(--dark-raspberry);
+}
+
+.clip-beat.active {
+  border-color: var(--text);
+  background: var(--text);
+  box-shadow: 0 0 10px rgba(255,255,255,0.8);
+}
+
+#clipBeatLabel {
+  min-width: 108px;
+  color: var(--muted-text);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 #saveRecentClip {
@@ -1289,9 +1441,16 @@ html, body {
   cursor: not-allowed;
 }
 
+#clipControls button:focus-visible,
+#clipControls input:focus-visible,
+#clipControls select:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 #clipStatus {
   position: absolute;
-  top: 352px;
+  top: 408px;
   right: 12px;
   z-index: 6;
   max-width: min(340px, calc(100vw - 24px));
@@ -1446,6 +1605,7 @@ button:disabled {
 
 #appToolbar #keySelect,
 #appToolbar #toneSelect,
+#appToolbar #soundButton,
 #appToolbar #guideToggle,
 #appToolbar #lyricsButton,
 #appToolbar #drumButton,
@@ -1478,6 +1638,7 @@ button:disabled {
 #appToolbar #pedalsButton,
 #appToolbar #gestureProcessingToggle,
 #appToolbar #helpButton,
+#appToolbar #soundButton,
 #appToolbar #guideToggle {
   min-height: 40px;
   padding: 0 14px;
@@ -1524,7 +1685,8 @@ button:disabled {
   font-size: 18px;
 }
 
-#appToolbar #guideToggle {
+#appToolbar #guideToggle,
+#appToolbar #soundButton {
   border-color: transparent;
   background: var(--pink-soft);
   color: #f0bfd0;
@@ -1730,7 +1892,7 @@ button:disabled {
   right: 18px;
   display: grid;
   gap: 8px;
-  width: min(292px, calc(100vw - 36px));
+  width: min(430px, calc(100vw - 36px));
   padding: 14px;
   box-sizing: border-box;
   border: 1px solid rgba(235, 246, 235, 0.1);
@@ -1740,6 +1902,7 @@ button:disabled {
   backdrop-filter: blur(16px);
 }
 
+#stage:has(#soundPanel:not(.hidden)) .capture-panel,
 #stage:has(#lyricsPanel:not(.hidden)) .capture-panel,
 #stage:has(#drumPanel:not(.hidden)) .capture-panel {
   display: none;
@@ -1765,8 +1928,28 @@ button:disabled {
 
 .clip-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
+}
+
+#clipBpm,
+#clipBars {
+  min-height: 36px;
+  box-sizing: border-box;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--text);
+  font-size: 13px;
+}
+
+#clipBpm {
+  width: 64px;
+}
+
+#clipBars {
+  width: 76px;
 }
 
 #clipDuration {
@@ -2476,6 +2659,12 @@ button:disabled {
 }
 
 @media (max-width: 1050px) {
+  #soundPanel {
+    top: 148px;
+    left: 16px;
+    max-height: calc(100dvh - 164px);
+  }
+
   #appToolbar {
     grid-template-columns: auto 1fr;
   }
@@ -2558,8 +2747,16 @@ button:disabled {
     max-width: 100%;
   }
 
+  #soundPanel {
+    top: 192px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: calc(100dvh - 208px);
+  }
+
   .capture-panel {
-    top: 132px;
+    top: 200px;
     right: 10px;
     width: min(280px, calc(100vw - 20px));
     padding: 12px;
@@ -2617,8 +2814,13 @@ button:disabled {
     display: none;
   }
 
+  #soundPanel {
+    top: 202px;
+    max-height: calc(100dvh - 218px);
+  }
+
   .capture-panel {
-    top: 160px;
+    top: 210px;
     right: 10px;
     left: 10px;
     width: auto;
@@ -2697,14 +2899,7 @@ button:disabled {
           <option value="415.30" data-note="Ab">G#/Ab</option>
         </select>
       </label>
-      <label class="toolbar-field" for="toneSelect">
-        <span>Sound</span>
-        <select id="toneSelect" aria-label="Synth tone">
-          <option value="triangle" selected>Warm Synth</option>
-          <option value="sawtooth">Bright Synth</option>
-          <option value="square">Retro Synth</option>
-        </select>
-      </label>
+      <button id="soundButton" type="button" aria-expanded="false" aria-controls="soundPanel">Sound</button>
       <button id="guideToggle" type="button">Open Guide</button>
     </div>
     <nav class="toolbar-actions" aria-label="Studio tools">
@@ -2715,17 +2910,63 @@ button:disabled {
       <button id="helpButton" type="button" aria-label="Open Gesture Synth guide">?</button>
     </nav>
   </header>
+  <section id="soundPanel" class="hidden" aria-label="Synth sound settings">
+    <header class="sound-panel-header">
+      <h2>Sound design</h2>
+      <button id="closeSoundPanel" type="button" aria-label="Close sound settings">×</button>
+    </header>
+    <label class="sound-control" for="toneSelect">
+      <span>Preset</span>
+      <select id="toneSelect">
+        <option value="warm" selected>Warm Synth</option>
+        <option value="bright">Bright Synth</option>
+        <option value="retro">Retro Synth</option>
+        <option value="soft">Soft Sine</option>
+        <option value="glass">Glass Pad</option>
+        <option value="bass">Deep Bass</option>
+      </select>
+    </label>
+    <p id="soundPresetStatus">Warm Synth preset</p>
+    <label class="sound-control" for="soundCutoff">
+      <span>Brightness</span><output id="soundCutoffValue">1200 Hz</output>
+      <input id="soundCutoff" type="range" min="250" max="6000" value="1200" step="50">
+    </label>
+    <label class="sound-control" for="soundResonance">
+      <span>Resonance</span><output id="soundResonanceValue">0.7</output>
+      <input id="soundResonance" type="range" min="0.2" max="6" value="0.7" step="0.1">
+    </label>
+    <label class="sound-control" for="soundDetune">
+      <span>Detune</span><output id="soundDetuneValue">0 cents</output>
+      <input id="soundDetune" type="range" min="-30" max="30" value="0" step="1">
+    </label>
+    <label class="sound-control" for="soundSpace">
+      <span>Reverb</span><output id="soundSpaceValue">0%</output>
+      <input id="soundSpace" type="range" min="0" max="50" value="0" step="1">
+    </label>
+  </section>
   <div id="gestureGuide" class="hidden"></div>
   <section class="capture-panel" aria-label="Recording tools">
-    <div id="clipControls" aria-label="Recent Gesture Synth clip">
-      <label for="clipDuration">Recent clip</label>
+    <div id="clipControls" aria-label="Tempo-synced Gesture Synth loop capture">
+      <label for="clipBpm">Loop tempo</label>
       <div class="clip-actions">
-        <input id="clipDuration" type="number" min="1" max="30" step="1" value="10" inputmode="numeric" aria-label="Clip length in seconds">
-        <span>sec</span>
-        <button id="saveRecentClip" type="button" disabled>Save clip</button>
+        <input id="clipBpm" type="number" min="40" max="240" step="1" value="120" inputmode="numeric" aria-label="Loop tempo in beats per minute">
+        <span>BPM</span>
+        <select id="clipBars" aria-label="Loop length in bars">
+          <option value="1">1 bar</option>
+          <option value="2" selected>2 bars</option>
+          <option value="4">4 bars</option>
+        </select>
+        <div id="clipBeat" role="img" aria-label="Four-beat visual metronome">
+          <span class="clip-beat"></span>
+          <span class="clip-beat"></span>
+          <span class="clip-beat"></span>
+          <span class="clip-beat"></span>
+        </div>
+        <span id="clipBeatLabel" aria-live="off">Ready · 4/4</span>
+        <button id="saveRecentClip" type="button" disabled>Record loop</button>
       </div>
     </div>
-    <p id="clipStatus" role="status" aria-live="polite">No recent clip.</p>
+    <p id="clipStatus" role="status" aria-live="polite">Start Gesture Synth to record a tempo-synced loop.</p>
     <div id="videoRecordingControls" aria-label="Local video recording">
       <button id="startVideoRecording" type="button">Record video</button>
       <button id="stopVideoRecording" type="button" disabled>Stop & save</button>
@@ -2995,10 +3236,9 @@ button:disabled {
       Gesture Synth is an interactive musical instrument created by <a href="https://indecisiveeric.com">
       Eric Wei</a>.
       Use your hands to create chords, melodies, and sounds in real-time!
-      
       </p>
 
-      
+      <p>Open <b>Sound</b> to choose a synth preset or customize brightness, resonance, detune, and reverb.</p>
 
       <h3>Left Hand</h3>
       <p><b>Tilt</b><br>

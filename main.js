@@ -14,16 +14,23 @@ let grainImageData = null;
 
 const gestureGuideEl = document.getElementById("gestureGuide");
 const guideToggleEl = document.getElementById("guideToggle");
+const soundButtonEl = document.getElementById("soundButton");
+const soundPanelEl = document.getElementById("soundPanel");
+const closeSoundPanelEl = document.getElementById("closeSoundPanel");
+const soundPresetStatusEl = document.getElementById("soundPresetStatus");
 const chordDisplayEl = document.getElementById("chordDisplay");
 const volumeBarEls = Array.from(document.querySelectorAll(".vol-bar"));
 const qualityDisplayEl = document.getElementById("qualityDisplay");
 const faceTiltDisplayEl = document.getElementById("faceTiltDisplay");
 const startOverlayEl = document.getElementById("startOverlay");
 const startStatusEl = document.getElementById("startStatus");
-const isDesktopApp = isTauri();
-const clipDurationInput = document.getElementById("clipDuration");
+const clipBpmInput = document.getElementById("clipBpm");
+const clipBarsInput = document.getElementById("clipBars");
 const saveRecentClipButton = document.getElementById("saveRecentClip");
 const clipStatus = document.getElementById("clipStatus");
+const clipBeat = document.getElementById("clipBeat");
+const clipBeatLabel = document.getElementById("clipBeatLabel");
+const isDesktopApp = isTauri();
 const startVideoRecordingButton = document.getElementById("startVideoRecording");
 const stopVideoRecordingButton = document.getElementById("stopVideoRecording");
 const videoRecordingStatus = document.getElementById("videoRecordingStatus");
@@ -398,12 +405,61 @@ let currentKeyName =
 });
 
 const toneSelectEl = document.getElementById("toneSelect");
-let currentWaveform = toneSelectEl.value;
+const soundControls = {
+  cutoff: document.getElementById("soundCutoff"),
+  resonance: document.getElementById("soundResonance"),
+  detune: document.getElementById("soundDetune"),
+  space: document.getElementById("soundSpace"),
+};
+const soundControlOutputs = {
+  cutoff: document.getElementById("soundCutoffValue"),
+  resonance: document.getElementById("soundResonanceValue"),
+  detune: document.getElementById("soundDetuneValue"),
+  space: document.getElementById("soundSpaceValue"),
+};
+const SOUND_PRESETS = {
+  warm: { name: "Warm Synth", waveform: "triangle", cutoff: 1200, resonance: 0.7, detune: 0, space: 0 },
+  bright: { name: "Bright Synth", waveform: "sawtooth", cutoff: 1800, resonance: 1, detune: 0, space: 8 },
+  retro: { name: "Retro Synth", waveform: "square", cutoff: 900, resonance: 1.8, detune: 0, space: 0 },
+  soft: { name: "Soft Sine", waveform: "sine", cutoff: 1500, resonance: 0.7, detune: 0, space: 16 },
+  glass: { name: "Glass Pad", waveform: "triangle", cutoff: 3000, resonance: 1.2, detune: 9, space: 32 },
+  bass: { name: "Deep Bass", waveform: "sawtooth", cutoff: 550, resonance: 1.2, detune: -4, space: 2 },
+};
+let currentWaveform = SOUND_PRESETS[toneSelectEl.value].waveform;
+let currentSoundSettings = { ...SOUND_PRESETS[toneSelectEl.value] };
 
-toneSelectEl.addEventListener("change", () => {
-  currentWaveform = toneSelectEl.value;
-  synth.currentKey = null; // forces sound refresh
-});
+function updateSoundControlOutputs() {
+  soundControlOutputs.cutoff.value = `${Math.round(currentSoundSettings.cutoff)} Hz`;
+  soundControlOutputs.resonance.value = currentSoundSettings.resonance.toFixed(1);
+  soundControlOutputs.detune.value = `${currentSoundSettings.detune} cents`;
+  soundControlOutputs.space.value = `${currentSoundSettings.space}%`;
+}
+
+function applySoundPreset() {
+  currentSoundSettings = { ...SOUND_PRESETS[toneSelectEl.value] };
+  currentWaveform = currentSoundSettings.waveform;
+  for (const [setting, control] of Object.entries(soundControls)) {
+    control.value = String(currentSoundSettings[setting]);
+  }
+  soundPresetStatusEl.textContent = `${currentSoundSettings.name} preset`;
+  updateSoundControlOutputs();
+  synth.applySoundSettings(currentSoundSettings);
+  synth.currentKey = null;
+}
+
+toneSelectEl.addEventListener("change", applySoundPreset);
+
+for (const [setting, control] of Object.entries(soundControls)) {
+  control.addEventListener("input", () => {
+    const value = Number(control.value);
+    currentSoundSettings[setting] = value;
+    soundPresetStatusEl.textContent = "Custom sound";
+    updateSoundControlOutputs();
+    synth.applySoundSettings(currentSoundSettings);
+  });
+}
+
+updateSoundControlOutputs();
 
 function getDegreeFreq(degree) {
   const semitones = DEGREE_SEMITONES[degree];
@@ -544,6 +600,8 @@ class SynthEngine {
     this.waveShaper = null;
     this.masterGain = null;
     this.panner = null;
+    this.reverb = null;
+    this.reverbGain = null;
     this.outputGain = null;
     this.recordingDestination = null;
     this.oscillators = [];
@@ -560,11 +618,15 @@ class SynthEngine {
 
     this.filter = this.ctx.createBiquadFilter();
     this.filter.type = "lowpass";
-    this.filter.frequency.value = 1200;
-    this.filter.Q.value = 0.7;
+    this.filter.frequency.value = currentSoundSettings.cutoff;
+    this.filter.Q.value = currentSoundSettings.resonance;
 
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = 0;
+    this.reverb = this.ctx.createConvolver();
+    this.reverb.buffer = this.createReverbImpulse(2.4, 2.8);
+    this.reverbGain = this.ctx.createGain();
+    this.reverbGain.gain.value = currentSoundSettings.space / 100;
     this.outputGain = this.ctx.createGain();
 
     // Signal chain: oscillators -> waveshaper -> filter -> masterGain -> panner -> output
@@ -580,9 +642,37 @@ class SynthEngine {
       this.filter.connect(this.masterGain);
       this.masterGain.connect(this.outputGain);
     }
+    const spatialOutput = this.panner || this.masterGain;
+    spatialOutput.connect(this.reverb);
+    this.reverb.connect(this.reverbGain);
+    this.reverbGain.connect(this.outputGain);
     this.outputGain.connect(this.ctx.destination);
     this.recordingDestination = this.ctx.createMediaStreamDestination();
     this.outputGain.connect(this.recordingDestination);
+  }
+
+  createReverbImpulse(duration, decay) {
+    const length = Math.floor(this.ctx.sampleRate * duration);
+    const impulse = this.ctx.createBuffer(2, length, this.ctx.sampleRate);
+    for (let channel = 0; channel < impulse.numberOfChannels; channel += 1) {
+      const samples = impulse.getChannelData(channel);
+      for (let index = 0; index < length; index += 1) {
+        const remaining = 1 - index / length;
+        samples[index] = (Math.random() * 2 - 1) * Math.pow(remaining, decay);
+      }
+    }
+    return impulse;
+  }
+
+  applySoundSettings(settings) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.filter.frequency.setTargetAtTime(settings.cutoff, now, 0.05);
+    this.filter.Q.setTargetAtTime(settings.resonance, now, 0.05);
+    this.reverbGain.gain.setTargetAtTime(settings.space / 100, now, 0.05);
+    this.oscillators.forEach((oscillator) => {
+      oscillator.detune.setTargetAtTime(settings.detune, now, 0.05);
+    });
   }
 
   updateHeadTilt(tiltFactor) {
@@ -606,26 +696,23 @@ class SynthEngine {
   updateFilterSweep(tiltFactor) {
     if (!this.filter || !this.ctx) return;
 
-    // Base parameters for a balanced centered (0%) hand
-    let targetFrequency = 1200;
-    let targetQ = 0.7;
+    const { cutoff, resonance } = currentSoundSettings;
+    let targetFrequency = cutoff;
+    let targetQ = resonance;
 
     if (tiltFactor < 0) {
-      // ---- INWARD TILT (Acoustic Warmth) ----
       const intensity = Math.abs(tiltFactor); 
-      targetFrequency = 1200 - (intensity * 950);
-      targetQ = 0.7 + (intensity * 1.5); // Add a subtle woody, hollow resonance
+      targetFrequency = cutoff * (1 - intensity * 0.792);
+      targetQ = resonance + (intensity * 1.5 * resonance) / 0.7;
     } 
     else if (tiltFactor > 0) {
-      // ---- OUTWARD TILT (EDM Filter Sweep) ----
-      targetFrequency = 1200 + (tiltFactor * 3800);
-      targetQ = 0.7 + (tiltFactor * 4.5); // Spikes resonance for synthetic "squelch"
+      targetFrequency = cutoff * (1 + tiltFactor * 3.167);
+      targetQ = resonance + (tiltFactor * 4.5 * resonance) / 0.7;
     }
 
-    // Smooth out audio node updates frame-by-frame to eliminate audio clicking
     const now = this.ctx.currentTime;
-    this.filter.frequency.setTargetAtTime(targetFrequency, now, 0.04);
-    this.filter.Q.setTargetAtTime(targetQ, now, 0.04);
+    this.filter.frequency.setTargetAtTime(Math.min(12000, Math.max(100, targetFrequency)), now, 0.04);
+    this.filter.Q.setTargetAtTime(Math.min(12, Math.max(0.1, targetQ)), now, 0.04);
   }
 
   playNotes(freqs) {
@@ -644,6 +731,7 @@ class SynthEngine {
       const osc = this.ctx.createOscillator();
       osc.type = currentWaveform;
       osc.frequency.value = freq;
+      osc.detune.value = currentSoundSettings.detune;
       osc.connect(this.waveShaper); // was: this.filter
       osc.start();
       return osc;
@@ -895,6 +983,8 @@ let gestureProcessingEnabled = true;
 let clipCaptureNode = null;
 let clipCaptureSilentGain = null;
 let requestedClipFrames = 0;
+let clipBeatAnimation = null;
+let clipLoopTiming = null;
 let videoRecorder = null;
 let videoRecordingChunks = [];
 let videoCanvasStream = null;
@@ -957,7 +1047,8 @@ function saveWavClip({ left, right, sampleRate, frames }) {
   link.download = `gesture-synth-${timestamp}.wav`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-  setClipStatus(`Saved ${(frames / sampleRate).toFixed(0)}s WAV clip to your downloads.`);
+  setClipStatus(`Saved a ${clipLoopTiming.bars}-bar loop at ${clipLoopTiming.bpm} BPM to your downloads.`);
+  clipLoopTiming = null;
 }
 
 async function initializeRecentClipCapture() {
@@ -983,23 +1074,75 @@ async function initializeRecentClipCapture() {
   clipCaptureSilentGain.connect(synth.ctx.destination);
   synth.outputGain.connect(clipCaptureNode);
   saveRecentClipButton.disabled = false;
-  setClipStatus("Rolling clip buffer ready. Set a duration and save the recent synth output.");
+  setClipStatus("Choose a tempo and loop length, then record on the visual count-in.");
+}
+
+function updateClipBeat() {
+  if (!clipLoopTiming) return;
+
+  const { beatDuration, countInStartTime, captureStartTime, endTime, bars } = clipLoopTiming;
+  const audioTime = synth.ctx.currentTime;
+  if (audioTime >= endTime) {
+    clipBeatAnimation = null;
+    clipBeat.querySelectorAll(".clip-beat").forEach((beat) => beat.classList.remove("active"));
+    clipBeatLabel.textContent = "Loop captured";
+    return;
+  }
+
+  const elapsed = Math.max(0, audioTime - countInStartTime);
+  const beatInCycle = Math.floor(elapsed / beatDuration) % 4;
+  const isRecording = audioTime >= captureStartTime;
+  const currentBar = isRecording
+    ? Math.min(bars, Math.floor((audioTime - captureStartTime) / (beatDuration * 4)) + 1)
+    : 0;
+  clipBeat.querySelectorAll(".clip-beat").forEach((beat, index) => {
+    beat.classList.toggle("active", index === beatInCycle);
+  });
+  clipBeatLabel.textContent = isRecording
+    ? `Recording · bar ${currentBar}/${bars}`
+    : `Count-in · beat ${beatInCycle + 1}`;
+
+  if (audioTime < endTime) {
+    clipBeatAnimation = requestAnimationFrame(updateClipBeat);
+  }
 }
 
 saveRecentClipButton.addEventListener("click", () => {
-  const seconds = Number(clipDurationInput.value);
-  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 30) {
-    setClipStatus("Choose a clip length from 1 to 30 seconds.", true);
+  const bpm = Number(clipBpmInput.value);
+  const bars = Number(clipBarsInput.value);
+  if (!Number.isInteger(bpm) || bpm < 40 || bpm > 240) {
+    setClipStatus("Choose a tempo from 40 to 240 BPM.", true);
+    return;
+  }
+  if (![1, 2, 4].includes(bars)) {
+    setClipStatus("Choose a loop length of 1, 2, or 4 bars.", true);
     return;
   }
   if (!clipCaptureNode || !synth.ctx) {
-    setClipStatus("Start camera before saving.", true);
+    setClipStatus("Start Gesture Synth before recording a loop.", true);
     return;
   }
-  requestedClipFrames = seconds * synth.ctx.sampleRate;
+
+  const beatDuration = 60 / bpm;
+  const barDuration = beatDuration * 4;
+  const countInStartTime = synth.ctx.currentTime + 0.1;
+  const captureStartTime = countInStartTime + barDuration;
+  const frames = Math.round(barDuration * bars * synth.ctx.sampleRate);
+  requestedClipFrames = frames;
+  clipLoopTiming = {
+    beatDuration,
+    countInStartTime,
+    captureStartTime,
+    endTime: captureStartTime + frames / synth.ctx.sampleRate,
+    bars,
+    bpm,
+  };
+  const startFrame = Math.round(captureStartTime * synth.ctx.sampleRate);
+
   saveRecentClipButton.disabled = true;
-  setClipStatus(`Preparing the last ${seconds} seconds…`);
-  clipCaptureNode.port.postMessage({ type: "get-clip", frames: requestedClipFrames });
+  setClipStatus(`Count in for one bar, then perform your ${bars}-bar loop at ${bpm} BPM.`);
+  clipCaptureNode.port.postMessage({ type: "capture-loop", startFrame, frames });
+  clipBeatAnimation = requestAnimationFrame(updateClipBeat);
 });
 
 function setVideoRecordingStatus(message, isError = false) {
@@ -1153,10 +1296,27 @@ guideToggleEl.addEventListener("click", () => {
   const isHidden = gestureGuideEl.classList.toggle("hidden");
 
   if (!isHidden) {
+    soundPanelEl.classList.add("hidden");
+    soundButtonEl.setAttribute("aria-expanded", "false");
     trackClarityEvent("guide_opened");
   }
 
   guideToggleEl.textContent = isHidden ? "Open Guide" : "Close Guide";
+});
+
+soundButtonEl.addEventListener("click", () => {
+  const isOpen = soundPanelEl.classList.toggle("hidden") === false;
+  soundButtonEl.setAttribute("aria-expanded", String(isOpen));
+  if (isOpen) {
+    gestureGuideEl.classList.add("hidden");
+    guideToggleEl.textContent = "Open Guide";
+  }
+});
+
+closeSoundPanelEl.addEventListener("click", () => {
+  soundPanelEl.classList.add("hidden");
+  soundButtonEl.setAttribute("aria-expanded", "false");
+  soundButtonEl.focus();
 });
 
 helpButton.addEventListener("click", () => {
