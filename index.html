@@ -860,7 +860,9 @@ html, body {
   font-size: 12px;
 }
 
-#pedalsInput {
+#pedalsInput,
+#pedalsSource,
+#pedalsGamepad {
   width: 100%;
   min-height: 38px;
   padding: 0 10px;
@@ -2230,6 +2232,8 @@ button:disabled {
 }
 
 #pedalsInput,
+#pedalsSource,
+#pedalsGamepad,
 #pedalsIrTarget {
   min-height: 42px;
   padding: 0 13px;
@@ -2737,14 +2741,31 @@ button:disabled {
         <button id="pedalsClose" type="button" aria-label="Back to Gesture Synth">← Back</button>
       </header>
       <div class="pedals-toolbar">
-        <label class="pedals-device" for="pedalsInput">
+        <label class="pedals-device" for="pedalsSource">
+          Input source
+          <select id="pedalsSource" aria-label="PedalsFX input source">
+            <option value="audio">Bass / audio input</option>
+            <option value="guitar">Wii guitar controller</option>
+          </select>
+        </label>
+        <label class="pedals-device" id="pedalsAudioDevice" for="pedalsInput">
           Audio input
           <select id="pedalsInput" aria-label="Audio input device">
             <option value="">Default audio input</option>
           </select>
         </label>
+        <label class="pedals-device" id="pedalsGamepadDevice" for="pedalsGamepad" hidden>
+          Wii guitar controller
+          <select id="pedalsGamepad" aria-label="Wii guitar controller">
+            <option value="">Connect and refresh controllers</option>
+          </select>
+        </label>
+        <button id="pedalsRefreshGamepads" type="button" hidden>Refresh controllers</button>
         <button id="pedalsStart" type="button">Start audio</button>
       </div>
+      <p id="pedalsGuitarHint" hidden>
+        Hold a fret (controller buttons 0–4) and strum up or down (buttons 5–6, D-pad, or vertical stick).
+      </p>
       <div id="pedalsClipTools" aria-label="Gesture Synth clip looper">
         <label class="pedals-file-label" for="pedalsClipFile">Import gesture clip</label>
         <input id="pedalsClipFile" class="pedals-file-input" type="file" accept="audio/*,.wav">

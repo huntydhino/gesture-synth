@@ -4,6 +4,12 @@ const pedalsButton = document.getElementById("pedalsButton");
 const pedalsView = document.getElementById("pedalsView");
 const pedalsClose = document.getElementById("pedalsClose");
 const inputSelect = document.getElementById("pedalsInput");
+const inputSourceSelect = document.getElementById("pedalsSource");
+const audioDeviceField = document.getElementById("pedalsAudioDevice");
+const gamepadDeviceField = document.getElementById("pedalsGamepadDevice");
+const gamepadSelect = document.getElementById("pedalsGamepad");
+const refreshGamepadsButton = document.getElementById("pedalsRefreshGamepads");
+const guitarHint = document.getElementById("pedalsGuitarHint");
 const startButton = document.getElementById("pedalsStart");
 const statusEl = document.getElementById("pedalsStatus");
 const inputCanvas = document.getElementById("pedalsInputScope");
@@ -27,6 +33,8 @@ const PITCH_DECIMATION = 6;
 let audioContext = null;
 let inputStream = null;
 let inputSource = null;
+let guitarStrumState = { up: false, down: false, primed: false };
+let guitarControllerConnected = false;
 let clipSource = null;
 let clipBuffer = null;
 let importedClipFile = null;
@@ -105,6 +113,87 @@ async function refreshInputDevices() {
   if (inputs.some((device) => device.deviceId === selectedId)) {
     inputSelect.value = selectedId;
   }
+}
+
+function getConnectedGamepads() {
+  if (!navigator.getGamepads) return [];
+  return Array.from(navigator.getGamepads()).filter((gamepad) => gamepad?.connected);
+}
+
+function refreshGamepads() {
+  const selectedIndex = gamepadSelect.value;
+  const gamepads = getConnectedGamepads();
+  gamepadSelect.replaceChildren(
+    new Option(
+      gamepads.length ? "Select a controller" : "No controllers found — press a button, then refresh",
+      ""
+    )
+  );
+  gamepads.forEach((gamepad) => {
+    gamepadSelect.add(new Option(`${gamepad.id} (${gamepad.index})`, String(gamepad.index)));
+  });
+  if (gamepads.some((gamepad) => String(gamepad.index) === selectedIndex)) {
+    gamepadSelect.value = selectedIndex;
+  }
+}
+
+function updateInputSourceUI() {
+  const isGuitar = inputSourceSelect.value === "guitar";
+  audioDeviceField.hidden = isGuitar;
+  gamepadDeviceField.hidden = !isGuitar;
+  refreshGamepadsButton.hidden = !isGuitar;
+  guitarHint.hidden = !isGuitar;
+  if (isGuitar) refreshGamepads();
+}
+
+function disconnectAudioInput() {
+  inputStream?.getTracks().forEach((track) => track.stop());
+  inputSource?.disconnect();
+  inputStream = null;
+  inputSource = null;
+}
+
+function strumGuitar(gamepad) {
+  const frets = gamepad.buttons.slice(0, 5);
+  let fret = 0;
+  frets.forEach((button, index) => {
+    if (button?.pressed) fret = index + 1;
+  });
+  const up = Boolean(gamepad.buttons[5]?.pressed || gamepad.buttons[12]?.pressed) ||
+    (gamepad.axes[1] ?? 0) < -0.6;
+  const down = Boolean(gamepad.buttons[6]?.pressed || gamepad.buttons[13]?.pressed) ||
+    (gamepad.axes[1] ?? 0) > 0.6;
+
+  if (!guitarStrumState.primed) {
+    guitarStrumState = { up, down, primed: true };
+    return;
+  }
+  if ((up && !guitarStrumState.up) || (down && !guitarStrumState.down)) {
+    playGuitarNote(40 + fret);
+  }
+  guitarStrumState = { up, down, primed: true };
+}
+
+function playGuitarNote(midiNote) {
+  if (!audioContext || !inputGain) return;
+  const now = audioContext.currentTime;
+  const frequency = 440 * 2 ** ((midiNote - 69) / 12);
+  const voice = audioContext.createGain();
+  voice.gain.setValueAtTime(0.0001, now);
+  voice.gain.exponentialRampToValueAtTime(0.6, now + 0.006);
+  voice.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+  voice.connect(inputGain);
+
+  const fundamental = audioContext.createOscillator();
+  fundamental.type = "sawtooth";
+  fundamental.frequency.setValueAtTime(frequency, now);
+  fundamental.connect(voice);
+  fundamental.start(now);
+  fundamental.stop(now + 1.21);
+  fundamental.onended = () => {
+    fundamental.disconnect();
+    voice.disconnect();
+  };
 }
 
 function connectEffect(name, nodes, enabled = true, mix = 1) {
@@ -611,6 +700,24 @@ function drawScope(canvas, analyser, meter, readout, color) {
 
 function drawMeters(timestamp = 0) {
   if (!audioContext || audioContext.state !== "running") return;
+  if (inputSourceSelect.value === "guitar" && !clipSource) {
+    const gamepad = getConnectedGamepads().find(
+      (candidate) => String(candidate.index) === gamepadSelect.value
+    );
+    if (gamepad) {
+      if (!guitarControllerConnected) {
+        guitarControllerConnected = true;
+        setStatus("Wii guitar connected · hold a fret and strum to play.");
+      }
+      strumGuitar(gamepad);
+    } else {
+      guitarStrumState = { up: false, down: false, primed: false };
+      if (guitarControllerConnected) {
+        guitarControllerConnected = false;
+        setStatus("Wii guitar disconnected. Reconnect it and refresh controllers.", true);
+      }
+    }
+  }
   drawScope(inputCanvas, inputAnalyser, inputLevel, inputReadout, "#acd5b1");
   drawScope(outputCanvas, outputAnalyser, outputLevel, outputReadout, "#e0a0b7");
   if (timestamp - lastPitchCheck >= 120) {
@@ -969,10 +1076,7 @@ pedalsButton.addEventListener("click", () => {
 async function stopEngine() {
   if (animationFrame !== null) cancelAnimationFrame(animationFrame);
   animationFrame = null;
-  inputStream?.getTracks().forEach((track) => track.stop());
-  inputSource?.disconnect();
-  inputStream = null;
-  inputSource = null;
+  disconnectAudioInput();
   stopClipLoop();
   if (audioContext) {
     try {
@@ -1023,6 +1127,8 @@ async function stopEngine() {
   lastInputRms = 0;
   lastDetectedFrequency = null;
   gateIsOpen = true;
+  guitarStrumState = { up: false, down: false, primed: false };
+  guitarControllerConnected = false;
   clearTimeout(reverbUpdateTimer);
   reverbUpdateTimer = null;
   clearTimeout(diracUpdateTimer);
@@ -1043,18 +1149,37 @@ startButton.addEventListener("click", async () => {
   }
 
   if (!importedClipFile && !navigator.mediaDevices?.getUserMedia) {
-    setStatus("Audio input requires a secure context (HTTPS or localhost) and a supported browser.", true);
-    return;
+    if (inputSourceSelect.value !== "guitar") {
+      setStatus("Audio input requires a secure context (HTTPS or localhost) and a supported browser.", true);
+      return;
+    }
+  }
+  if (!importedClipFile && inputSourceSelect.value === "guitar") {
+    refreshGamepads();
+    if (!navigator.getGamepads) {
+      setStatus("This browser does not support Gamepad input. Try a current Chromium-based browser.", true);
+      return;
+    }
+    if (!gamepadSelect.value || !getConnectedGamepads().some(
+      (gamepad) => String(gamepad.index) === gamepadSelect.value
+    )) {
+      setStatus("Connect the Wii guitar, press a controller button, refresh controllers, and select it.", true);
+      return;
+    }
   }
 
   startButton.disabled = true;
-  setStatus("Requesting audio input permission…");
+  setStatus(inputSourceSelect.value === "guitar" ? "Starting Wii guitar input…" : "Requesting audio input permission…");
   try {
     audioContext = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
     await audioContext.resume();
     createAudioGraph();
     if (importedClipFile) {
       await decodeImportedClip();
+    } else if (inputSourceSelect.value === "guitar") {
+      disconnectAudioInput();
+      guitarStrumState = { up: false, down: false, primed: false };
+      guitarControllerConnected = true;
     } else {
       await requestInput();
       await audioContext.resume();
@@ -1064,7 +1189,11 @@ startButton.addEventListener("click", async () => {
     const latency = audioContext.baseLatency
       ? `${(audioContext.baseLatency * 1000).toFixed(1)} ms base latency`
       : "interactive latency";
-    const source = importedClipFile ? " · clip mode" : "";
+    const source = importedClipFile
+      ? " · clip mode"
+      : inputSourceSelect.value === "guitar"
+        ? " · Wii guitar"
+        : "";
     setStatus(`Audio engine running · ${audioContext.sampleRate} Hz · ${latency}${source}`);
     animationFrame = requestAnimationFrame(drawMeters);
   } catch (error) {
@@ -1109,7 +1238,7 @@ clipLoopButton.addEventListener("click", () => {
 });
 
 inputSelect.addEventListener("change", async () => {
-  if (!audioContext) return;
+  if (!audioContext || inputSourceSelect.value !== "audio") return;
   try {
     setStatus("Switching audio input…");
     await requestInput();
@@ -1119,6 +1248,38 @@ inputSelect.addEventListener("change", async () => {
     setStatus(`Could not switch audio input: ${error.message}`, true);
   }
 });
+
+inputSourceSelect.addEventListener("change", async () => {
+  updateInputSourceUI();
+  guitarStrumState = { up: false, down: false, primed: false };
+  if (!audioContext || clipSource) return;
+  if (inputSourceSelect.value === "guitar") {
+    disconnectAudioInput();
+    guitarControllerConnected = false;
+    setStatus("Select the Wii guitar controller, then strum a fret.");
+    return;
+  }
+  try {
+    setStatus("Switching audio input…");
+    await requestInput();
+    setStatus("Audio input changed.");
+  } catch (error) {
+    console.error("Could not switch PedalsFX audio input:", error);
+    setStatus(`Could not switch audio input: ${error.message}`, true);
+  }
+});
+
+refreshGamepadsButton.addEventListener("click", refreshGamepads);
+gamepadSelect.addEventListener("change", () => {
+  guitarStrumState = { up: false, down: false, primed: false };
+  guitarControllerConnected = false;
+  if (audioContext && inputSourceSelect.value === "guitar") {
+    setStatus("Controller selected · hold a fret and strum to play.");
+  }
+});
+
+window.addEventListener("gamepadconnected", refreshGamepads);
+window.addEventListener("gamepaddisconnected", refreshGamepads);
 
 pedalsClose.addEventListener("click", () => {
   pedalsView.classList.add("hidden");
@@ -1134,3 +1295,5 @@ if (!isTauri() && navigator.mediaDevices?.addEventListener) {
     });
   });
 }
+
+updateInputSourceUI();

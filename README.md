@@ -28,7 +28,7 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 - Real-time hand and face tracking with MediaPipe
 - Web Audio API synthesis
 - Optional drums, lyrics, karaoke, and gesture guidance
-- PedalsFX bass effects processor with selectable audio input, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
+- PedalsFX effects processor with selectable audio input or Wii guitar controller, real-time effects, and input/output meters; its engine stays active when returning to Gesture Synth
 - Optional desktop VST3 effects insert with native plug-in parameter controls and live audio input/output
 - PedalsFX comb filter and Dirac-comb impulse-train effects
 - Save a configurable recent Gesture Synth audio clip as WAV and loop it through PedalsFX
@@ -46,6 +46,8 @@ Watch the [Gesture Synth tutorial on Instagram](https://www.instagram.com/p/DbH1
 | Record video | Start a local recording of the canvas and audio, then save it |
 
 Camera and audio access require a user gesture. Browser builds use browser site permissions; desktop builds route camera requests through the native webview. If desktop camera access is blocked, check your OS privacy settings and device permissions, then retry.
+
+PedalsFX can also use a Bluetooth Wii guitar controller through the browser Gamepad API. Pair it in your system Bluetooth settings, choose **Wii guitar controller** as the input source, press a controller button, refresh the controller list, and select the guitar. The default mapping uses buttons 0–4 for frets and buttons 5–6, D-pad up/down, or the vertical stick for strumming.
 
 ## Requirements
 
